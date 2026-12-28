@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Script v1.3.6] - 2026-12-28
+
+### Fixed
+
+- **Step 4/7 no longer stops with "설치가 완료되었는지 확인하지 못했습니다" (UNKNOWN) when a preamble command fails.** The GitHub mirror detection (`resolve_repo_base`) and the git config commands ran under `set -e` without `|| true`: a failure (e.g. all GitHub probes timing out) ended the script with no error code, and the app could not tell what happened. They are now best effort; the run continues with the origin as the GitHub base.
+- Step 4 prints its substeps (GitHub base, npm registry) so the terminal and the app progress show where the install is.
+- Step 4 writes an environment snapshot to `~/.openclaw-android/step4-diag.txt` (node/npm versions, registry, free space, memory, OpenClaw dir state) when the install starts.
+
+## [App v0.5.4] - 2026-12-28
+
+### Changed
+
+- Step 4 set -e fixes and substep markers (script v1.3.6).
+
 ## [Script v1.3.5] - 2026-12-28
 
 ### Fixed
