@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Script v1.3.7] - 2026-12-28
+
+### Fixed
+
+- **Step 4/7 no longer stops at "Could not set up git: the git wrapper would not run" when the real git binary works.** The wrapper only strips `--recurse-submodules` and cleans npm's clone dirs; when it does not run but the real binary does, the install continues without it (a warning instead of a failure). The selfcheck output is recorded in `step4-diag.txt` for diagnosis.
+
+## [App v0.5.5] - 2026-12-28
+
+### Changed
+
+- Git wrapper fallback (script v1.3.7).
+
 ## [Script v1.3.6] - 2026-12-28
 
 ### Fixed
