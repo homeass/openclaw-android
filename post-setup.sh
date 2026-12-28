@@ -1404,7 +1404,11 @@ mkdir -p "$DEB_DIR" "$PKG_DIR"
 fetch_verified_index
 
 # Packages to install via dpkg-deb (dependency order, only those missing from bootstrap)
+# git 2.98 needs libcrypto.so.4 (OpenSSL 4); the bootstrap carries OpenSSL 3.
+# openssl3 (libcrypto.so.3) and openssl (libcrypto.so.4) coexist: curl keeps the 3 soname.
 DEB_PACKAGES=(
+    openssl3         # git dep chain (OpenSSL 3 sonames)
+    openssl          # git dep (git 2.98 needs libcrypto.so.4)
     libexpat          # git dep
     pcre2             # git dep
     git               # for npm/openclaw
