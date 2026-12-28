@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Script v1.3.8] - 2026-12-29
+
+### Fixed
+
+- **Step 4/7 git wrapper failure: git 2.98 needs libcrypto.so.4 (OpenSSL 4) but the bootstrap carries OpenSSL 3.6.1.** Step 1 now installs `openssl3` (libcrypto.so.3) and `openssl` 4.1.1 (libcrypto.so.4) before git; the two sonames coexist, so curl keeps using OpenSSL 3 and git uses OpenSSL 4.
+
+## [App v0.5.6] - 2026-12-29
+
+### Changed
+
+- OpenSSL 4 install before git (script v1.3.8).
+
 ## [Script v1.3.7] - 2026-12-28
 
 ### Fixed
