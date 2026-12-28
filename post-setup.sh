@@ -474,7 +474,7 @@ oa_gpgv_detached() { _oa_gpgv "" "$1" "$2" "$3"; }
 # ─── end gpgv signature helpers ───────────────
 
 # ─── GitHub mirror fallback (for China/restricted networks) ──
-REPO_BASE_ORIGIN="https://raw.githubusercontent.com/AidanPark/openclaw-android/main"
+REPO_BASE_ORIGIN="https://raw.githubusercontent.com/homeass/openclaw-android/main"
 REPO_BASE="$REPO_BASE_ORIGIN"
 resolve_repo_base() {
     if curl -sI --connect-timeout 3 "$REPO_BASE_ORIGIN/oa.sh" >/dev/null 2>&1; then
