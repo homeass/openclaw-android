@@ -486,7 +486,7 @@ exit ${d}_rc
      */
     private fun downloadPostSetupScript(target: File): Boolean {
         cleanStaleTemps(target)
-        val url = "https://raw.githubusercontent.com/AidanPark/openclaw-android/main/post-setup.sh"
+        val url = "https://raw.githubusercontent.com/homeass/openclaw-android/main/post-setup.sh"
         val conn = URL(url).openConnection()
         conn.connectTimeout = DOWNLOAD_CONNECT_TIMEOUT_MS
         conn.readTimeout = DOWNLOAD_READ_TIMEOUT_MS
@@ -641,7 +641,7 @@ exit ${d}_rc
     fun installOaCli() {
         val oaBin = File(prefixDir, "bin/oa")
         cleanStaleTemps(oaBin)
-        val oaUrl = "https://raw.githubusercontent.com/AidanPark/openclaw-android/main/oa.sh"
+        val oaUrl = "https://raw.githubusercontent.com/homeass/openclaw-android/main/oa.sh"
         try {
             val conn = URL(oaUrl).openConnection()
             conn.connectTimeout = DOWNLOAD_CONNECT_TIMEOUT_MS

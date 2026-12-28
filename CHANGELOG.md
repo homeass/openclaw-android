@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Script v1.3.5] - 2026-12-28
+
+### Fixed
+
+- **Step 4/7 (OpenClaw install) no longer gives up on the first npm failure.** The install is retried up to 3 times; npm fetch tuning for slow or unstable networks (5 retries, 10 min per request, 8 sockets — npm defaults are 2/5 min/15) and a 30 min watchdog per attempt cut off a hung npm. `--no-audit --no-fund` remove two metadata round-trips. Every attempt's output is kept in `~/.openclaw-android/npm-openclaw.log`; the failure message names the registry and the log. Tune with `OA_NPM_FETCH_RETRIES`, `OA_NPM_FETCH_TIMEOUT` (ms), `OA_NPM_MAXSOCKETS`, `OA_NPM_INSTALL_TIMEOUT` (s, 0 = no watchdog).
+- **npm registry detection probes each registry twice** (origin first, mirror second) instead of once, so a busy moment no longer picks the wrong registry or none.
+- The same npm fetch tuning applies to the update path (`oa --update`: `update-core.sh`, `platforms/openclaw/update.sh`) and to the optional-tool installs.
+
+### Changed
+
+- The app and the scripts now download `post-setup.sh`, `oa.sh`, the update tarball and the APK-update info from the fork **homeass/openclaw-android** (the site this build serves) instead of upstream AidanPark/openclaw-android.
+
+## [App v0.5.2] - 2026-12-28
+
+### Changed
+
+- Version bump for the step 4/7 install fix (script v1.3.5) and the fork download URLs.
+
 ## [Script v1.3.4] - 2026-10-14
 
 ### Fixed

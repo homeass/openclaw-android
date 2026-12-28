@@ -14,11 +14,11 @@ NC='\033[0m'
 PROJECT_DIR="$HOME/.openclaw-android"
 BIN_DIR="$PROJECT_DIR/bin"
 PLATFORM_MARKER="$PROJECT_DIR/.platform"
-REPO_BASE_ORIGIN="https://raw.githubusercontent.com/AidanPark/openclaw-android/main"
+REPO_BASE_ORIGIN="https://raw.githubusercontent.com/homeass/openclaw-android/main"
 REPO_BASE_MIRRORS=(
-    "https://ghfast.top/https://raw.githubusercontent.com/AidanPark/openclaw-android/main"
-    "https://ghproxy.net/https://raw.githubusercontent.com/AidanPark/openclaw-android/main"
-    "https://mirror.ghproxy.com/https://raw.githubusercontent.com/AidanPark/openclaw-android/main"
+    "https://ghfast.top/https://raw.githubusercontent.com/homeass/openclaw-android/main"
+    "https://ghproxy.net/https://raw.githubusercontent.com/homeass/openclaw-android/main"
+    "https://mirror.ghproxy.com/https://raw.githubusercontent.com/homeass/openclaw-android/main"
 )
 NPM_REGISTRY_ORIGIN="https://registry.npmjs.org/"
 NPM_REGISTRY_MIRROR="https://registry.npmmirror.com/"
@@ -44,16 +44,23 @@ resolve_repo_base() {
 
 # Detect reachable npm registry and export NPM_CONFIG_REGISTRY (origin first, then mirror)
 resolve_npm_registry() {
-    local choice
+    local choice reachable=0 reg try
     local cache_file="$NPM_REGISTRY_CACHE"
-    local reachable=0
-    if curl -sI --connect-timeout 5 "$NPM_REGISTRY_ORIGIN" >/dev/null 2>&1; then
-        choice="$NPM_REGISTRY_ORIGIN"
-        reachable=1
-    elif curl -sI --connect-timeout 5 "$NPM_REGISTRY_MIRROR" >/dev/null 2>&1; then
-        echo -e "  ${YELLOW}[MIRROR]${NC} Using npm mirror: ${NPM_REGISTRY_MIRROR}"
-        choice="$NPM_REGISTRY_MIRROR"
-        reachable=1
+    # Two probes per registry (a single HEAD can miss a busy moment); origin first, mirror second.
+    for reg in "$NPM_REGISTRY_ORIGIN" "$NPM_REGISTRY_MIRROR"; do
+        for try in 1 2; do
+            if curl -sI --connect-timeout 5 "$reg" >/dev/null 2>&1; then
+                choice="$reg"
+                reachable=1
+                break 2
+            fi
+            [ "$try" -eq 2 ] || sleep 1
+        done
+    done
+    if [ "$reachable" -eq 1 ]; then
+        if [ "$choice" = "$NPM_REGISTRY_MIRROR" ]; then
+            echo -e "  ${YELLOW}[MIRROR]${NC} Using npm mirror: ${NPM_REGISTRY_MIRROR}"
+        fi
     else
         choice="$NPM_REGISTRY_ORIGIN"
     fi
@@ -83,7 +90,7 @@ REPO_BASE="$REPO_BASE_ORIGIN"
 
 BASHRC_MARKER_START="# >>> OpenClaw on Android >>>"
 BASHRC_MARKER_END="# <<< OpenClaw on Android <<<"
-OA_VERSION="1.3.4"
+OA_VERSION="1.3.5"
 
 # ── Platform detection ──
 # 1. Explicit marker file (new install and after first update)

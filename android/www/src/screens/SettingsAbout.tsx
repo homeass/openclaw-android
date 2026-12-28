@@ -62,7 +62,7 @@ export function SettingsAbout() {
                   color: '#10b981', border: '1px solid #10b981',
                   borderRadius: 4, padding: '1px 6px', cursor: 'pointer'
                 }}
-                onClick={() => bridge.call('openUrl', 'https://github.com/AidanPark/openclaw-android/releases/latest')}
+                onClick={() => bridge.call('openUrl', 'https://github.com/homeass/openclaw-android/releases/latest')}
               >{t('about_update_available')}</span>
             )}
           </span>

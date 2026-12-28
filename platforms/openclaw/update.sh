@@ -9,6 +9,13 @@ source "$SCRIPT_DIR/limits.sh"
 
 export CPATH="$PREFIX/include/glib-2.0:$PREFIX/lib/glib-2.0/include"
 
+# npm fetch tuning for slow or unstable networks (session-scoped; not written to ~/.npmrc).
+# Same values as post-setup.sh (step 4) and update-core.sh. Overridable: OA_NPM_FETCH_RETRIES /
+# OA_NPM_FETCH_TIMEOUT (ms) / OA_NPM_MAXSOCKETS.
+export npm_config_fetch_retries="${OA_NPM_FETCH_RETRIES:-5}"
+export npm_config_fetch_timeout="${OA_NPM_FETCH_TIMEOUT:-600000}"
+export npm_config_maxsockets="${OA_NPM_MAXSOCKETS:-8}"
+
 echo "=== Updating OpenClaw Platform ==="
 echo ""
 

@@ -15,8 +15,8 @@ NC='\033[0m'
 
 PROJECT_DIR="$HOME/.openclaw-android"
 PLATFORM_MARKER="$PROJECT_DIR/.platform"
-OA_VERSION="1.3.4"
-REPO_TARBALL="https://github.com/AidanPark/openclaw-android/archive/refs/heads/main.tar.gz"
+OA_VERSION="1.3.5"
+REPO_TARBALL="https://github.com/homeass/openclaw-android/archive/refs/heads/main.tar.gz"
 
 echo ""
 echo -e "${BOLD}========================================${NC}"

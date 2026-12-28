@@ -498,16 +498,23 @@ resolve_repo_base() {
 NPM_REGISTRY_ORIGIN="https://registry.npmjs.org/"
 NPM_REGISTRY_MIRROR="https://registry.npmmirror.com/"
 resolve_npm_registry() {
-    local choice
+    local choice reachable=0 reg try
     local cache_file="$OCA_DIR/.npm-registry"
-    local reachable=0
-    if curl -sI --connect-timeout 5 "$NPM_REGISTRY_ORIGIN" >/dev/null 2>&1; then
-        choice="$NPM_REGISTRY_ORIGIN"
-        reachable=1
-    elif curl -sI --connect-timeout 5 "$NPM_REGISTRY_MIRROR" >/dev/null 2>&1; then
-        echo -e "  ${YELLOW}[MIRROR]${NC} Using npm mirror: ${NPM_REGISTRY_MIRROR}"
-        choice="$NPM_REGISTRY_MIRROR"
-        reachable=1
+    # Two probes per registry (a single HEAD can miss a busy moment); origin first, mirror second.
+    for reg in "$NPM_REGISTRY_ORIGIN" "$NPM_REGISTRY_MIRROR"; do
+        for try in 1 2; do
+            if curl -sI --connect-timeout 5 "$reg" >/dev/null 2>&1; then
+                choice="$reg"
+                reachable=1
+                break 2
+            fi
+            [ "$try" -eq 2 ] || sleep 1
+        done
+    done
+    if [ "$reachable" -eq 1 ]; then
+        if [ "$choice" = "$NPM_REGISTRY_MIRROR" ]; then
+            echo -e "  ${YELLOW}[MIRROR]${NC} Using npm mirror: ${NPM_REGISTRY_MIRROR}"
+        fi
     else
         choice="$NPM_REGISTRY_ORIGIN"
     fi
@@ -2204,6 +2211,8 @@ oa_openclaw_remove() {
 
 # Install the pinned OpenClaw (npm unpacks it; --ignore-scripts, then the package's postinstall by hand).
 # A package folder that is in the way must be removed by the caller. Stops the whole run when npm fails.
+# The install is retried (3 attempts) with npm fetch tuning for slow or unstable networks; a hung npm is
+# cut off by a watchdog and retried too. Every attempt's output is kept in $OCA_DIR/npm-openclaw.log.
 oa_openclaw_install() {
     # Our mark that an install is going on: made before npm starts, removed only when everything has passed
     # (the run may be cut off anywhere in between: the next run then installs again)
@@ -2214,11 +2223,38 @@ oa_openclaw_install() {
     if [ ! -f "$OPENCLAW_DIR/package.json" ] && [ -e "$PREFIX/bin/openclaw" ] && [ ! -L "$PREFIX/bin/openclaw" ]; then
         rm -f "$PREFIX/bin/openclaw"
     fi
-    npm install -g "openclaw@$PLATFORM_NPM_PACKAGE_VERSION" --ignore-scripts 2>&1 || {
-        echo -e "  ${RED}✗${NC} Could not install OpenClaw $PLATFORM_NPM_PACKAGE_VERSION. Check your network connection and restart the app to retry."
+    # npm fetch tuning for slow or unstable networks (session-scoped; not written to ~/.npmrc,
+    # see CHANGELOG v1.0.24). npm defaults: 2 retries, 5 min per request, 15 sockets.
+    # Overridable: OA_NPM_FETCH_RETRIES / OA_NPM_FETCH_TIMEOUT (ms) / OA_NPM_MAXSOCKETS.
+    export npm_config_fetch_retries="${OA_NPM_FETCH_RETRIES:-5}"
+    export npm_config_fetch_timeout="${OA_NPM_FETCH_TIMEOUT:-600000}"
+    export npm_config_maxsockets="${OA_NPM_MAXSOCKETS:-8}"
+    # Watchdog for one attempt (a hung npm — e.g. a stalled node — is cut off and retried).
+    # 0 disables it; OA_NPM_INSTALL_TIMEOUT overrides the seconds.
+    local oa_limit="${OA_NPM_INSTALL_TIMEOUT:-1800}" oa_log="$OCA_DIR/npm-openclaw.log"
+    local oa_prefix=() oa_try=1 oa_rc=1
+    if [ "$oa_limit" != 0 ] && command -v timeout >/dev/null 2>&1; then
+        oa_prefix=(timeout --foreground -k 10 "$oa_limit")
+    fi
+    while [ "$oa_try" -le 3 ]; do
+        echo "  Installing openclaw@$PLATFORM_NPM_PACKAGE_VERSION (attempt $oa_try/3; log: $oa_log)"
+        oa_rc=0
+        "${oa_prefix[@]}" npm install -g "openclaw@$PLATFORM_NPM_PACKAGE_VERSION" --ignore-scripts --no-audit --no-fund 2>&1 | tee "$oa_log" || oa_rc=${PIPESTATUS[0]}
+        [ "$oa_rc" -eq 0 ] && break
+        # Clean the partial state and retry (the npm cache keeps the downloads that finished)
+        rm -rf "$HOME/.npm/_cacache/tmp" 2>/dev/null || true
+        if [ -d "$OPENCLAW_DIR" ] && [ ! -f "$OPENCLAW_DIR/package.json" ]; then
+            oa_openclaw_remove
+        fi
+        oa_try=$((oa_try + 1))
+        [ "$oa_try" -le 3 ] && sleep 3
+    done
+    if [ "$oa_rc" -ne 0 ]; then
+        echo -e "  ${RED}✗${NC} Could not install OpenClaw $PLATFORM_NPM_PACKAGE_VERSION (npm exit $oa_rc, registry: ${NPM_CONFIG_REGISTRY:-default})."
+        echo "     Check your network connection and restart the app to retry. Full log: $oa_log"
         OA_TOOLS_ERROR=npm-openclaw
         exit 1
-    }
+    fi
     OC_INSTALLED=true
     echo -e "  ${GREEN}✓${NC} OpenClaw $PLATFORM_NPM_PACKAGE_VERSION (${OC_CURRENT:-new install})"
     # Run the package postinstall that --ignore-scripts skipped (prunes stale dist

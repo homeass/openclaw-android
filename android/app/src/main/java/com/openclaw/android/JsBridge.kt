@@ -866,7 +866,7 @@ class JsBridge(
 
     private fun fetchApkUpdateInfo(): Map<String, Any?> =
         try {
-            val url = java.net.URL("https://api.github.com/repos/AidanPark/openclaw-android/releases/latest")
+            val url = java.net.URL("https://api.github.com/repos/homeass/openclaw-android/releases/latest")
             val conn = url.openConnection() as java.net.HttpURLConnection
             conn.connectTimeout = API_TIMEOUT_MS
             conn.readTimeout = API_TIMEOUT_MS
