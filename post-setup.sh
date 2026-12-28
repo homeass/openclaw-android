@@ -1879,6 +1879,26 @@ oa_stage 4
 echo -e "▸ ${YELLOW}[4/7]${NC} Installing OpenClaw..."
 export PATH="$BIN_DIR:$NODE_DIR/bin:$PATH"
 
+# Step-4 diagnostics: what the environment looks like when the install starts (and if it stalls).
+# Written once per run; overwritten by each re-run. Keys: time, node, npm, registry, free_mb,
+# mem_total_kb, mem_avail_kb, openclaw_dir, openclaw_version, script.
+_oa_diag="$OCA_DIR/step4-diag.txt"
+{
+    printf 'time=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    printf 'script=%s\n' "$(grep -m1 '^PLATFORM_NPM_PACKAGE_VERSION=' "$0" | cut -d'"' -f2)"
+    printf 'node=%s\n' "$("$BIN_DIR/node" --version 2>/dev/null || echo none)"
+    printf 'npm=%s\n' "$("$BIN_DIR/npm" --version 2>/dev/null || echo none)"
+    printf 'registry=%s\n' "${NPM_CONFIG_REGISTRY:-default}"
+    _oa_mb=$({ df -Pk "$PREFIX" 2>/dev/null || df -k "$PREFIX" 2>/dev/null || true; } | awk 'NR==2 {print int($4/1024)}')
+    printf 'free_mb=%s\n' "${_oa_mb:-unknown}"
+    if [ -r /proc/meminfo ]; then
+        awk '/^MemTotal:/{print "mem_total_kb="$2} /^MemAvailable:/{print "mem_avail_kb="$2}' /proc/meminfo
+    fi
+    _oa_groot=$(npm root -g 2>/dev/null || echo unknown)
+    printf 'openclaw_dir=%s\n' "$_oa_groot/openclaw"
+    printf 'openclaw_version=%s\n' "$(sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_oa_groot/openclaw/package.json" 2>/dev/null | head -1)"
+} > "$_oa_diag.tmp" 2>/dev/null && mv -f "$_oa_diag.tmp" "$_oa_diag" 2>/dev/null || true
+
 # Auto-detect GitHub mirror for restricted networks
 resolve_repo_base
 
