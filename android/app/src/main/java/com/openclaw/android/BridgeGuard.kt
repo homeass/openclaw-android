@@ -123,6 +123,72 @@ internal object BridgeGuard {
                 "adb shell device_config set_sync_disabled_for_tests activity_manager/max_phantom_processes 2147483647",
         )
 
+    /**
+     * Curated OpenCode Zen model ids shown in Settings → Models. The Zen catalog itself is dynamic
+     * (fetched from opencode.ai), so the screen also offers a custom id; keep in sync with
+     * `android/www/src/screens/SettingsModels.tsx`.
+     */
+    val opencodeModels: List<String> =
+        listOf(
+            "opencode/gpt-5.6-sol",
+            "opencode/gpt-6.1-sol",
+            "opencode/kimi-k3",
+            "opencode/deepseek-v4-flash",
+            "opencode/claude-opus-4-5",
+            "opencode/claude-opus-5",
+            "opencode/glm-5.3",
+            "opencode/gemini-3.8-flash",
+            "opencode/qwen3.8-max",
+        )
+
+    /** A model reference the Models screen may save: a known Zen model or a custom `opencode/<id>`. */
+    fun isValidModelRef(model: String): Boolean =
+        model in opencodeModels ||
+            modelRegex.matches(model)
+
+    private val modelRegex = Regex("opencode(?:-go)?/[a-z0-9][a-z0-9.-]{0,63}")
+
+    /** The Models screen's saved values: an optional Zen API key and an optional default model. */
+    data class ModelConfig(
+        val apiKey: String?,
+        val model: String?,
+    )
+
+    /**
+     * Parse the Models screen's save request. Both values are optional (empty removes them); a
+     * non-empty model must be a [isValidModelRef] reference and a key must be plain text.
+     * Returns null when the input is not a map with those two string values.
+     */
+    fun parseModelConfig(json: String): ModelConfig? {
+        val parsed =
+            try {
+                Gson().fromJson(json, Map::class.java)
+            } catch (_: Exception) {
+                null
+            } ?: return null
+        var apiKey: String? = null
+        var model: String? = null
+        for ((key, value) in parsed) {
+            when (key) {
+                "apiKey" -> {
+                    if (value !is String || value.length > MAX_API_KEY_CHARS || value.any { it.isISOControl() }) return null
+                    apiKey = value.trim().ifEmpty { null }
+                }
+                "model" -> {
+                    if (value !is String || value.length > MAX_MODEL_CHARS) return null
+                    val trimmed = value.trim()
+                    if (trimmed.isNotEmpty() && !isValidModelRef(trimmed)) return null
+                    model = trimmed.ifEmpty { null }
+                }
+                else -> return null
+            }
+        }
+        return ModelConfig(apiKey, model)
+    }
+
+    internal const val MAX_API_KEY_CHARS = 256
+    internal const val MAX_MODEL_CHARS = 128
+
     fun isPlatform(id: String): Boolean = platformPackages.containsKey(id)
 
     /** A persisted platform marker is only trusted if it names a known platform. */

@@ -11,6 +11,7 @@ import { SettingsKeepAlive } from './screens/SettingsKeepAlive'
 import { SettingsStorage } from './screens/SettingsStorage'
 import { SettingsAbout } from './screens/SettingsAbout'
 import { SettingsTools } from './screens/SettingsTools'
+import { SettingsModels } from './screens/SettingsModels'
 import { SettingsStatus } from './screens/SettingsStatus'
 
 type Tab = 'terminal' | 'dashboard' | 'settings'
@@ -104,6 +105,7 @@ function SettingsRouter() {
   if (path === '/settings') return <Settings />
   if (path === '/settings/keep-alive') return <SettingsKeepAlive />
   if (path === '/settings/tools') return <SettingsTools />
+  if (path === '/settings/models') return <SettingsModels />
   if (path === '/settings/storage') return <SettingsStorage />
   if (path === '/settings/about') return <SettingsAbout />
   if (path === '/settings/status') return <SettingsStatus />

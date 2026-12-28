@@ -46,6 +46,9 @@ interface OpenClawBridge {
   getStorageInfo(): string
   clearCache(): void
   openUrl(url: string): void
+  // OpenCode Zen model config (Settings → Models): read the saved key/model, save new ones
+  getModelConfig(): string
+  saveModelConfig(json: string): string
 }
 
 declare global {

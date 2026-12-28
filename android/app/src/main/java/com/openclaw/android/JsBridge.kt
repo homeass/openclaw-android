@@ -671,6 +671,120 @@ class JsBridge(
     }
 
     // ═══════════════════════════════════════════
+    // Model config domain (OpenCode Zen)
+    // ═══════════════════════════════════════════
+
+    /** OpenClaw's config file: `$HOME/.openclaw/openclaw.json` (HOME is the app's files/home). */
+    private fun openclawConfigFile(): java.io.File =
+        java.io.File(bootstrapManager.homeDir, ".openclaw/openclaw.json")
+
+    /**
+     * The saved OpenCode Zen key and default model, read from [openclawConfigFile]. The key comes
+     * back as-is (the file is inside the app's private storage); a missing or unreadable file reads
+     * as "nothing saved".
+     */
+    @JavascriptInterface
+    fun getModelConfig(): String {
+        val file = openclawConfigFile()
+        var apiKey: String? = null
+        var model: String? = null
+        if (file.isFile) {
+            runCatching {
+                val root = gson.fromJson(file.readText(), Map::class.java) as? Map<*, *> ?: return@runCatching
+                apiKey = stringAtPath(root, "env", "vars", "OPENCODE_API_KEY")
+                model = stringAtPath(root, "agents", "defaults", "model", "primary")
+            }
+        }
+        return gson.toJson(
+            mapOf(
+                "apiKey" to apiKey,
+                "model" to model,
+                "hasKey" to (apiKey != null),
+            ),
+        )
+    }
+
+    /**
+     * Save the Models screen's values into [openclawConfigFile], keeping the rest of the config.
+     * An empty key or model removes its entry. Returns `{ok, error?}`; the file is written with
+     * pretty-printed JSON. A file that exists but cannot be parsed is refused (not overwritten).
+     */
+    @JavascriptInterface
+    fun saveModelConfig(json: String): String {
+        val config = BridgeGuard.parseModelConfig(json) ?: return resultMapOf(false, "Invalid config")
+        val file = openclawConfigFile()
+        return runCatching {
+            val root =
+                if (file.isFile) {
+                    gson.fromJson(file.readText(), Map::class.java) as? Map<*, *>
+                        ?: return resultMapOf(false, "Config file is not valid JSON")
+                } else {
+                    emptyMap<String, Any?>()
+                }
+            val updated = applyModelConfig(root, config)
+            file.parentFile?.mkdirs()
+            file.writeText(gsonPretty.toJson(updated) + "\n")
+            resultMapOf(true)
+        }.getOrElse { resultMapOf(false, it.message ?: "Write failed") }
+    }
+
+    /** Merge the two values into a copy of [root]; empty values remove their entries. */
+    private fun applyModelConfig(
+        root: Map<*, *>,
+        config: BridgeGuard.ModelConfig,
+    ): Map<String, Any?> {
+        val updated = LinkedHashMap<String, Any?>(root as Map<String, Any?>)
+        // env.vars.OPENCODE_API_KEY
+        val env = mutableCopyOf(updated["env"])
+        val vars = mutableCopyOf(env["vars"])
+        if (config.apiKey != null) vars["OPENCODE_API_KEY"] = config.apiKey else vars.remove("OPENCODE_API_KEY")
+        env["vars"] = vars
+        updated["env"] = env
+        // agents.defaults.model.primary
+        val agents = mutableCopyOf(updated["agents"])
+        val defaults = mutableCopyOf(agents["defaults"])
+        val model = mutableCopyOf(defaults["model"])
+        if (config.model != null) model["primary"] = config.model else model.remove("primary")
+        defaults["model"] = model
+        agents["defaults"] = defaults
+        updated["agents"] = agents
+        return updated
+    }
+
+    /** A mutable copy of a nested config map (or a fresh one when missing or not a map). */
+    private fun mutableCopyOf(value: Any?): MutableMap<String, Any?> =
+        (value as? Map<*, *>)?.entries
+            ?.associateBy({ it.key as? String ?: "" }, { it.value })
+            ?.filterKeys { it.isNotEmpty() }
+            ?.toMutableMap()
+            ?: mutableMapOf()
+
+    /** The string at a path of nested maps, or null when any level is missing or not a string. */
+    private fun stringAtPath(
+        root: Map<*, *>,
+        vararg path: String,
+    ): String? {
+        var current: Any? = root
+        for (key in path) {
+            current = (current as? Map<*, *>)?.get(key) ?: return null
+        }
+        return current as? String
+    }
+
+    private fun resultMapOf(
+        ok: Boolean,
+        error: String? = null,
+    ): String {
+        val map = mutableMapOf<String, Any?>("ok" to ok)
+        if (error != null) map["error"] = error
+        return gson.toJson(map)
+    }
+
+    private val gsonPretty by lazy {
+        Gson().newBuilder().setPrettyPrinting().create()
+    }
+
+    // ═══════════════════════════════════════════
     // Managed runs domain (`oa --update`, the first install's `post-setup.sh` as a child process) and the gateway
     // ═══════════════════════════════════════════
 

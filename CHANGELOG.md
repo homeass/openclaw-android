@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [App v0.5.7] - 2026-12-29
+
+### Added
+
+- **Settings → Models: OpenCode Zen API key and default model.** A new screen (Settings → Models) lets you enter the OpenCode Zen API key and pick the default model (`agents.defaults.model.primary`); both are saved into `~/.openclaw/openclaw.json` through the native bridge (allow-listed in BridgeGuard). Fixes model selection failing without a Zen key.
+
 ## [Script v1.3.8] - 2026-12-29
 
 ### Fixed

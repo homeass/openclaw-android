@@ -13,6 +13,7 @@ function getMenu(): MenuItem[] {
   return [
     { icon: '🔄', label: t('status_title'), desc: t('status_menu_desc'), route: '/settings/status' },
     { icon: '🧰', label: t('settings_tools'), desc: t('settings_tools_desc'), route: '/settings/tools' },
+    { icon: '🤖', label: t('settings_models'), desc: t('settings_models_desc'), route: '/settings/models' },
     { icon: '⚡', label: t('settings_keep_alive'), desc: t('settings_keep_alive_desc'), route: '/settings/keep-alive' },
     { icon: '💾', label: t('settings_storage'), desc: t('settings_storage_desc'), route: '/settings/storage' },
     { icon: 'ℹ️', label: t('settings_about'), desc: t('settings_about_desc'), route: '/settings/about' },

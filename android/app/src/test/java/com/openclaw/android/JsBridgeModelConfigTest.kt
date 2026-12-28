@@ -1,0 +1,154 @@
+package com.openclaw.android
+
+import com.google.gson.Gson
+import io.mockk.every
+import io.mockk.mockk
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import java.io.File
+
+/**
+ * The Models screen's native side: `getModelConfig` reads the saved OpenCode Zen key and default
+ * model from `~/.openclaw/openclaw.json`, `saveModelConfig` writes them (keeping the rest of the
+ * config), and both refuse what [BridgeGuard.parseModelConfig] does not accept.
+ */
+internal class JsBridgeModelConfigTest {
+    private lateinit var home: File
+    private lateinit var appFiles: File
+    private lateinit var bridge: JsBridge
+
+    @BeforeEach
+    fun setUp() {
+        val root = File("build/tmp/model-config-test").apply { deleteRecursively(); mkdirs() }
+        home = File(root, "home").apply { mkdirs() }
+        appFiles = File(root, "app-files").apply { mkdirs() }
+        val bootstrap = mockk<BootstrapManager>(relaxed = true)
+        every { bootstrap.homeDir } returns home
+        every { bootstrap.prefixDir } returns File(root, "usr")
+        val activity = mockk<MainActivity>(relaxed = true)
+        every { activity.filesDir } returns appFiles
+        val sessions = mockk<TerminalSessionManager>(relaxed = true)
+        bridge = JsBridge(activity, sessions, bootstrap, EventBridge(mockk(relaxed = true)))
+    }
+
+    private fun configFile(): File = File(home, ".openclaw/openclaw.json")
+
+    @Suppress("UNCHECKED_CAST")
+    private fun json(text: String): Map<String, Any?> = Gson().fromJson(text, Map::class.java) as Map<String, Any?>
+
+    private fun nested(map: Map<*, *>, vararg path: String): Any? {
+        var current: Any? = map
+        for (key in path) current = (current as Map<*, *>?)?.get(key) ?: return null
+        return current
+    }
+
+    // ── getModelConfig ──────────────────────────────────────────────────────
+
+    @Test
+    fun `getModelConfig reads the saved key and model`() {
+        configFile().parentFile?.mkdirs()
+        configFile().writeText(
+            """{"env":{"vars":{"OPENCODE_API_KEY":"sk-abc"}},"agents":{"defaults":{"model":{"primary":"opencode/kimi-k3"}}}}""",
+        )
+        val result = json(bridge.getModelConfig())
+        assertEquals("sk-abc", result["apiKey"])
+        assertEquals("opencode/kimi-k3", result["model"])
+        assertEquals(true, result["hasKey"])
+    }
+
+    @Test
+    fun `getModelConfig with no config file reads as empty`() {
+        val result = json(bridge.getModelConfig())
+        assertNull(result["apiKey"])
+        assertNull(result["model"])
+        assertEquals(false, result["hasKey"])
+    }
+
+    @Test
+    fun `getModelConfig with an unreadable file reads as empty`() {
+        configFile().parentFile?.mkdirs()
+        configFile().writeText("not json")
+        val result = json(bridge.getModelConfig())
+        assertNull(result["apiKey"])
+        assertEquals(false, result["hasKey"])
+    }
+
+    // ── saveModelConfig ─────────────────────────────────────────────────────
+
+    @Test
+    fun `saveModelConfig creates the config file with key and model`() {
+        val result = json(bridge.saveModelConfig("""{"apiKey":"sk-abc","model":"opencode/kimi-k3"}"""))
+        assertEquals(true, result["ok"])
+        val saved = json(configFile().readText())
+        assertEquals("sk-abc", nested(saved, "env", "vars", "OPENCODE_API_KEY"))
+        assertEquals("opencode/kimi-k3", nested(saved, "agents", "defaults", "model", "primary"))
+    }
+
+    @Test
+    fun `saveModelConfig keeps the rest of the config`() {
+        configFile().parentFile?.mkdirs()
+        configFile().writeText("""{"plugins":{"entries":{"anthropic":{"config":{"x":1}}}}}""")
+        val result = json(bridge.saveModelConfig("""{"apiKey":"sk-abc","model":"opencode/kimi-k3"}"""))
+        assertEquals(true, result["ok"])
+        val saved = json(configFile().readText())
+        assertEquals(1.0, nested(saved, "plugins", "entries", "anthropic", "config", "x"))
+        assertEquals("sk-abc", nested(saved, "env", "vars", "OPENCODE_API_KEY"))
+    }
+
+    @Test
+    fun `saveModelConfig replaces an existing key and model`() {
+        configFile().parentFile?.mkdirs()
+        configFile().writeText(
+            """{"env":{"vars":{"OPENCODE_API_KEY":"old","OTHER":"keep"}},"agents":{"defaults":{"model":{"primary":"opencode/old"}}}}""",
+        )
+        val result = json(bridge.saveModelConfig("""{"apiKey":"new","model":"opencode/gpt-5.6-sol"}"""))
+        assertEquals(true, result["ok"])
+        val saved = json(configFile().readText())
+        assertEquals("new", nested(saved, "env", "vars", "OPENCODE_API_KEY"))
+        assertEquals("keep", nested(saved, "env", "vars", "OTHER"))
+        assertEquals("opencode/gpt-5.6-sol", nested(saved, "agents", "defaults", "model", "primary"))
+    }
+
+    @Test
+    fun `empty values remove the entries`() {
+        configFile().parentFile?.mkdirs()
+        configFile().writeText(
+            """{"env":{"vars":{"OPENCODE_API_KEY":"sk-abc"}},"agents":{"defaults":{"model":{"primary":"opencode/kimi-k3"}}}}""",
+        )
+        val result = json(bridge.saveModelConfig("""{"apiKey":"","model":""}"""))
+        assertEquals(true, result["ok"])
+        val saved = json(configFile().readText())
+        assertNull(nested(saved, "env", "vars", "OPENCODE_API_KEY"))
+        assertNull(nested(saved, "agents", "defaults", "model", "primary"))
+    }
+
+    @Test
+    fun `saveModelConfig refuses an invalid model and an invalid config`() {
+        val badModel = json(bridge.saveModelConfig("""{"apiKey":"sk-abc","model":"openai/gpt-5"}"""))
+        assertEquals(false, badModel["ok"])
+        val badConfig = json(bridge.saveModelConfig("not json"))
+        assertEquals(false, badConfig["ok"])
+        assertTrue(!configFile().exists(), "a refused save must not write the file")
+    }
+
+    @Test
+    fun `saveModelConfig refuses to overwrite an unparseable config`() {
+        configFile().parentFile?.mkdirs()
+        configFile().writeText("not json")
+        val result = json(bridge.saveModelConfig("""{"apiKey":"sk-abc","model":"opencode/kimi-k3"}"""))
+        assertEquals(false, result["ok"])
+        assertEquals("not json", configFile().readText(), "the file must stay as it was")
+    }
+
+    @Test
+    fun `a saved config reads back through getModelConfig`() {
+        json(bridge.saveModelConfig("""{"apiKey":"sk-abc","model":"opencode/glm-5.3"}"""))
+        val result = json(bridge.getModelConfig())
+        assertEquals("sk-abc", result["apiKey"])
+        assertEquals("opencode/glm-5.3", result["model"])
+        assertEquals(true, result["hasKey"])
+    }
+}

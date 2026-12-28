@@ -162,6 +162,81 @@ class BridgeGuardTest {
     }
 
     @Nested
+    inner class ParseModelConfig {
+        @Test
+        fun `parses a key and a model`() {
+            val result = BridgeGuard.parseModelConfig("""{"apiKey": "sk-abc", "model": "opencode/kimi-k3"}""")
+            assertEquals(BridgeGuard.ModelConfig("sk-abc", "opencode/kimi-k3"), result)
+        }
+
+        @Test
+        fun `empty values mean remove`() {
+            val result = BridgeGuard.parseModelConfig("""{"apiKey": "", "model": ""}""")
+            assertEquals(BridgeGuard.ModelConfig(null, null), result)
+        }
+
+        @Test
+        fun `accepts an empty object`() {
+            assertEquals(BridgeGuard.ModelConfig(null, null), BridgeGuard.parseModelConfig("{}"))
+        }
+
+        @Test
+        fun `accepts known models and custom opencode refs`() {
+            BridgeGuard.opencodeModels.forEach {
+                assertTrue(BridgeGuard.isValidModelRef(it), it)
+                assertEquals(BridgeGuard.ModelConfig(null, it), BridgeGuard.parseModelConfig("""{"model": "$it"}"""))
+            }
+            assertTrue(BridgeGuard.isValidModelRef("opencode/custom-model"))
+            assertTrue(BridgeGuard.isValidModelRef("opencode-go/kimi-k3"))
+        }
+
+        @Test
+        fun `rejects models outside the opencode namespaces`() {
+            listOf("openai/gpt-5", "kimi-k3", "opencode/", "opencode/a b", "OPENCODE/x", "opencode/X").forEach {
+                assertNull(BridgeGuard.parseModelConfig("""{"model": "$it"}"""), it)
+            }
+        }
+
+        @Test
+        fun `rejects keys with control characters or over the length limit`() {
+            assertNull(BridgeGuard.parseModelConfig("""{"apiKey": "sk-abc\n"}"""))
+            assertNull(BridgeGuard.parseModelConfig("""{"apiKey": "sk-abc\tdef"}"""))
+            val long = "a".repeat(BridgeGuard.MAX_API_KEY_CHARS + 1)
+            assertNull(BridgeGuard.parseModelConfig("""{"apiKey": "$long"}"""))
+        }
+
+        @Test
+        fun `rejects unknown keys, non-string values and malformed JSON`() {
+            assertNull(BridgeGuard.parseModelConfig("""{"apiKey": "x", "evil": "y"}"""))
+            assertNull(BridgeGuard.parseModelConfig("""{"apiKey": 1}"""))
+            assertNull(BridgeGuard.parseModelConfig("""{"model": null}"""))
+            assertNull(BridgeGuard.parseModelConfig("not json"))
+            assertNull(BridgeGuard.parseModelConfig(""))
+        }
+
+        @Test
+        fun `trims surrounding whitespace`() {
+            val result = BridgeGuard.parseModelConfig("""{"apiKey": "  sk-abc  ", "model": "  opencode/kimi-k3  "}""")
+            assertEquals(BridgeGuard.ModelConfig("sk-abc", "opencode/kimi-k3"), result)
+        }
+    }
+
+    @Nested
+    inner class ModelsScreenContract {
+        @Test
+        fun `zen models match the list in SettingsModels tsx`() {
+            val tsx = File("../www/src/screens/SettingsModels.tsx")
+            assertTrue(tsx.isFile, "expected ${tsx.absolutePath}")
+            val models =
+                Regex("""'(opencode(?:-go)?/[a-z0-9.-]+)'""")
+                    .findAll(tsx.readText().substringBefore("const CUSTOM"))
+                    .map { it.groupValues[1] }
+                    .toList()
+            assertEquals(BridgeGuard.opencodeModels, models)
+        }
+    }
+
+    @Nested
     inner class AllowListInvariants {
         private val safeToken = Regex("^[a-z0-9][a-z0-9._-]*$")
 
