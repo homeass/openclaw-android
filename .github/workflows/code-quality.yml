@@ -3,21 +3,8 @@ name: Code Quality
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - '.agent/**'
-      - '.claude/**'
-      - 'CLAUDE.md'
   pull_request:
     branches: [main]
-    paths-ignore:
-      - '.agent/**'
-      - '.claude/**'
-      - 'CLAUDE.md'
-
-# A newer push to the same ref cancels the run still in progress (the private repository is billed per minute).
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   shellcheck:
@@ -35,7 +22,7 @@ jobs:
             -not -path './android/app/build/*' \
             -not -path './node_modules/*' \
             -not -path './.agent/*' \
-            -print0 | xargs -0 --no-run-if-empty shellcheck --severity=warning --format=gcc
+            -print0 | xargs -0 --no-run-if-empty shellcheck --format=gcc
 
   script-sync:
     name: Script Sync Check
@@ -195,16 +182,6 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/libs.versions.toml') }}
           restore-keys: gradle-
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: android/www/package-lock.json
-
-      - name: Install www dependencies (the Gradle build runs npm run build)
-        run: npm ci
-        working-directory: android/www
 
       - name: Run unit tests
         run: ./gradlew test

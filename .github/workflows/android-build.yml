@@ -12,11 +12,6 @@ on:
       - 'android/**'
       - '.github/workflows/android-build.yml'
 
-# A newer push to the same ref cancels the run still in progress (the private repository is billed per minute).
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build-www:
     name: Build WebView UI
@@ -67,16 +62,6 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/libs.versions.toml') }}
           restore-keys: gradle-
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: android/www/package-lock.json
-
-      - name: Install www dependencies (the Gradle build runs npm run build)
-        run: npm ci
-        working-directory: android/www
 
       - name: Build debug APK
         run: ./gradlew assembleDebug
