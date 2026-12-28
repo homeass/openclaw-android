@@ -1899,20 +1899,24 @@ _oa_diag="$OCA_DIR/step4-diag.txt"
     printf 'openclaw_version=%s\n' "$(sed -n 's/^[[:space:]]*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_oa_groot/openclaw/package.json" 2>/dev/null | head -1)"
 } > "$_oa_diag.tmp" 2>/dev/null && mv -f "$_oa_diag.tmp" "$_oa_diag" 2>/dev/null || true
 
-# Auto-detect GitHub mirror for restricted networks
-resolve_repo_base
+# Auto-detect GitHub mirror for restricted networks (REPO_BASE falls back to the origin;
+# a failure here must not stop the run — `set -e` would end it with no error code)
+resolve_repo_base || true
+echo "  [4/7] GitHub base: $REPO_BASE"
 
 # Auto-detect npm registry (session-scoped via NPM_CONFIG_REGISTRY env var).
 # Does NOT write to ~/.npmrc — see CHANGELOG v1.0.24.
 resolve_npm_registry || true
+echo "  [4/7] npm registry: ${NPM_CONFIG_REGISTRY:-default}"
 
 # Force git to use HTTPS instead of SSH (no SSH client available).
 # Preserve any existing user .gitconfig (name, email, aliases); only set our keys.
-touch "$HOME/.gitconfig"
-git config --global http.sslCAInfo "$PREFIX/etc/tls/cert.pem"
+# Each call is best effort: a failure here must not stop the run under `set -e`.
+touch "$HOME/.gitconfig" 2>/dev/null || true
+git config --global http.sslCAInfo "$PREFIX/etc/tls/cert.pem" 2>/dev/null || true
 git config --global --unset-all url."https://github.com/".insteadOf 2>/dev/null || true
-git config --global --add url."https://github.com/".insteadOf "ssh://git@github.com/"
-git config --global --add url."https://github.com/".insteadOf "git@github.com:"
+git config --global --add url."https://github.com/".insteadOf "ssh://git@github.com/" 2>/dev/null || true
+git config --global --add url."https://github.com/".insteadOf "git@github.com:" 2>/dev/null || true
 
 # ─── git wrapper functions ────────────────────
 # The Termux git package ships the real binary as $PREFIX/bin/git (a regular file)
