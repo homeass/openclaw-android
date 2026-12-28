@@ -2032,12 +2032,14 @@ git_real_runs() { git_runs "$GIT_REAL"; }
 # run the installed wrapper once: it must print a git version (bounded when `timeout` exists)
 git_selfcheck() {
     local out
+    _git_selfcheck_out=""
     if command -v timeout >/dev/null 2>&1; then
-        out=$(env HOME=/nonexistent XDG_CONFIG_HOME=/nonexistent GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null timeout 10 "$GIT_BIN" --version 2>/dev/null) || return 1
+        out=$(env HOME=/nonexistent XDG_CONFIG_HOME=/nonexistent GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null timeout 10 "$GIT_BIN" --version 2>/dev/null) || { _git_selfcheck_out="timeout or exec failed"; return 1; }
     else
-        out=$(env HOME=/nonexistent XDG_CONFIG_HOME=/nonexistent GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null "$GIT_BIN" --version 2>/dev/null) || return 1
+        out=$(env HOME=/nonexistent XDG_CONFIG_HOME=/nonexistent GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null "$GIT_BIN" --version 2>/dev/null) || { _git_selfcheck_out="exec failed"; return 1; }
     fi
     case "$out" in "git version"*) return 0 ;; esac
+    _git_selfcheck_out="${out:-no output}"
     return 1
 }
 # keep the real binary as bin/git.real, write the wrapper, check it works.
@@ -2052,6 +2054,8 @@ git_install_wrapper() {
     chmod +x "$GIT_REAL" 2>/dev/null || true
     git_write_wrapper || return 1
     if ! git_selfcheck; then
+        # Why the wrapper does not run, for the diagnostics file
+        echo "git wrapper selfcheck: ${_git_selfcheck_out:-unknown}" >> "$_oa_diag" 2>/dev/null || true
         # The wrapper does not run: put the real binary back as bin/git so git still
         # works (without the wrapper) and the failure does not make things worse.
         if git_real_runs; then
@@ -2088,16 +2092,27 @@ else
     fi
     if [ "$git_rc" -eq 0 ]; then
         echo -e "  ${GREEN}✓${NC} git wrapper installed"
+    elif [ "$git_rc" -eq 3 ]; then
+        echo -e "  ${RED}✗${NC} Could not download git. Check your network connection and restart the app to retry."
+        OA_TOOLS_ERROR=git
+        exit 1
     else
-        if [ "$git_rc" -eq 3 ]; then
-            echo -e "  ${RED}✗${NC} Could not download git. Check your network connection and restart the app to retry."
-            OA_TOOLS_ERROR=git
+        # git_rc=1: the wrapper does not run. The real binary may still work: then continue
+        # without the wrapper (it only strips --recurse-submodules and cleans npm clone dirs;
+        # the OpenClaw install works with the real binary alone).
+        if git_real_runs || git_runs "$GIT_BIN"; then
+            echo -e "  ${YELLOW}[WARN]${NC} git wrapper does not run; using the real git binary without it"
+            # Make sure bin/git is the real binary (the wrapper may be in place)
+            if git_is_wrapper "$GIT_BIN" && git_real_runs; then
+                cp -p "$GIT_REAL" "$GIT_BIN.rb" && mv -f "$GIT_BIN.rb" "$GIT_BIN" || rm -f "$GIT_BIN.rb"
+            fi
+            rm -f "$GIT_MARKER"
         else
             echo -e "  ${RED}✗${NC} Could not set up git: the git wrapper would not run."
             echo "    Restart the app to try again, or report this."
             OA_TOOLS_ERROR=git-wrapper
+            exit 1
         fi
-        exit 1
     fi
 fi
 
