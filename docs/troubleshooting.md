@@ -709,3 +709,34 @@ No action needed. Verify that OpenCode works:
 ```bash
 opencode --version
 ```
+
+## Plugin install fails with "temp workspace directory has an untrusted owner"
+
+```
+temp workspace directory has an untrusted owner; use a private temp root owned by the effective user under a trusted directory hierarchy
+```
+
+Happens at `openclaw plugins install …` and the last step of `models auth login`.
+
+### Cause
+
+The temp-workspace ownership check of `@openclaw/fs-safe` 0.24.2 (bundled with OpenClaw 2026.10.2). On Android `/data` and `/data/data` are owned by the system (uid 1000, mode 0771), so they classify as "foreign" and every temp root under `/data` is rejected; all app-private paths live under `/data`, so no valid temp root exists.
+
+### Fix
+
+Patch class F5 (backport of the upstream fix: fs-safe 0.26.5, openclaw/fs-safe#982) applies automatically on every OpenClaw install or update. Manually:
+
+```bash
+bash ~/.openclaw-android/platforms/openclaw/patches/openclaw-patch-hardlink.sh
+```
+
+Check `oa --status` ("Hard-link patch" line) or `~/.openclaw-android/hardlink-patch.state`.
+
+## Models screen: provider selection (opencode Zen / opencode Go)
+
+The Settings → Models screen starts with a provider choice:
+
+- **opencode (Zen)**: the API key from opencode.ai/zen plus the model. The key is saved into both `openclaw.json` (env.vars.OPENCODE_API_KEY) and `opencode.json` (provider.opencode.options.apiKey).
+- **opencode Go**: the opencode account subscription; no API key input, only the model (`opencode-go/<model>`).
+
+Restart the gateway (Dashboard → Gateway) after saving.

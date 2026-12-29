@@ -9,7 +9,7 @@ NC='\033[0m'
 
 PROJECT_DIR="$HOME/.openclaw-android"
 PLATFORM_MARKER="$PROJECT_DIR/.platform"
-OA_VERSION="1.3.5"
+OA_VERSION="1.4.0"
 # npm fetch tuning for slow or unstable networks (session-scoped; not written to ~/.npmrc).
 # npm defaults: 2 retries, 5 min per request, 15 sockets. Overridable: OA_NPM_FETCH_RETRIES /
 # OA_NPM_FETCH_TIMEOUT (ms) / OA_NPM_MAXSOCKETS. Same values as post-setup.sh (step 4).

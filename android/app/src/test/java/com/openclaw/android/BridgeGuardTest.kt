@@ -219,6 +219,26 @@ class BridgeGuardTest {
             val result = BridgeGuard.parseModelConfig("""{"apiKey": "  sk-abc  ", "model": "  opencode/kimi-k3  "}""")
             assertEquals(BridgeGuard.ModelConfig("sk-abc", "opencode/kimi-k3"), result)
         }
+
+        @Test
+        fun `parses the provider and defaults to zen`() {
+            assertEquals(BridgeGuard.ModelConfig(null, null, "opencode-go"), BridgeGuard.parseModelConfig("""{"provider": "opencode-go"}"""))
+            assertEquals(BridgeGuard.ModelConfig(null, null), BridgeGuard.parseModelConfig("""{"provider": ""}"""))
+            assertEquals(BridgeGuard.ModelConfig(null, null), BridgeGuard.parseModelConfig("{}"))
+        }
+
+        @Test
+        fun `rejects an unknown provider`() {
+            assertNull(BridgeGuard.parseModelConfig("""{"provider": "openai"}"""))
+            assertNull(BridgeGuard.parseModelConfig("""{"provider": 1}"""))
+        }
+
+        @Test
+        fun `providerOfModel follows the model prefix`() {
+            assertEquals("opencode", BridgeGuard.providerOfModel("opencode/kimi-k3"))
+            assertEquals("opencode", BridgeGuard.providerOfModel(null))
+            assertEquals("opencode-go", BridgeGuard.providerOfModel("opencode-go/kimi-k3"))
+        }
     }
 
     @Nested

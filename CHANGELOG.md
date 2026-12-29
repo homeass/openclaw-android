@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [App v0.5.9] - 2026-12-29
+
+### Added
+
+- **Settings → Models: provider selection (opencode Zen / opencode Go).** The screen now starts with a provider choice: `opencode` (Zen, API key from opencode.ai/zen) and `opencode Go` (the account subscription, no API key here). The chosen provider is saved with the key and model; the Go provider keeps its key out of both configs.
+
+### Fixed
+
+- **OpenCode Zen plugin install: "temp workspace directory has an untrusted owner" on Android.** OpenClaw 2026.10.2 bundles `@openclaw/fs-safe` 0.24.2, whose temp-workspace ownership check classifies the system-owned `/data` and `/data/data` ancestors (uid 1000, mode 0771) as foreign, so every temp root under `/data` is rejected and plugin installs (and the last step of `models auth login`) fail. The hard-link patch gains class F5: a backport of the upstream fix (fs-safe 0.26.5, openclaw/fs-safe#982) that trusts AID_SYSTEM ancestors on Android and lets a trusted ancestor group group-write, applied to the fs-safe dist and the bundles that inline it.
+
+## [Script v1.4.0] - 2026-12-29
+
+### Fixed
+
+- `openclaw-patch-hardlink.sh` (class F5): Android temp-workspace ancestry backport (see App v0.5.9); applied on every OpenClaw install or update.
+
 ## [App v0.5.8] - 2026-12-29
 
 ### Fixed

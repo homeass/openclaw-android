@@ -718,6 +718,7 @@ class JsBridge(
                 "apiKey" to apiKey,
                 "model" to model,
                 "hasKey" to (apiKey != null),
+                "provider" to BridgeGuard.providerOfModel(model),
             ),
         )
     }
@@ -726,8 +727,9 @@ class JsBridge(
      * Save the Models screen's values into [openclawConfigFile] and [opencodeConfigFile], keeping
      * the rest of each config. An empty key or model removes its entry. Returns `{ok, error?}`; the
      * files are written with pretty-printed JSON. A file that exists but cannot be parsed is
-     * refused (not overwritten). The OpenCode TUI config gets the same key and model (the TUI's
-     * Zen provider is `opencode`) plus its update checks switched off.
+     * refused (not overwritten). The OpenCode TUI config gets the same key and model under the
+     * chosen provider (`opencode` = Zen, `opencode-go` = the Go subscription) plus its update
+     * checks switched off.
      */
     @JavascriptInterface
     fun saveModelConfig(json: String): String {
@@ -765,10 +767,11 @@ class JsBridge(
         config: BridgeGuard.ModelConfig,
     ): Map<String, Any?> {
         val updated = LinkedHashMap<String, Any?>(root as Map<String, Any?>)
-        // env.vars.OPENCODE_API_KEY
+        val provider = effectiveProvider(config)
+        // env.vars.OPENCODE_API_KEY (the Zen key; the Go subscription signs in through opencode)
         val env = mutableCopyOf(updated["env"])
         val vars = mutableCopyOf(env["vars"])
-        if (config.apiKey != null) vars["OPENCODE_API_KEY"] = config.apiKey else vars.remove("OPENCODE_API_KEY")
+        if (config.apiKey != null && provider == "opencode") vars["OPENCODE_API_KEY"] = config.apiKey else vars.remove("OPENCODE_API_KEY")
         env["vars"] = vars
         updated["env"] = env
         // agents.defaults.model.primary
@@ -782,11 +785,15 @@ class JsBridge(
         return updated
     }
 
+    /** The provider the saved values belong to: the chosen one, else the model's prefix, else Zen. */
+    private fun effectiveProvider(config: BridgeGuard.ModelConfig): String =
+        config.provider ?: BridgeGuard.providerOfModel(config.model)
+
     /**
-     * Merge the same values into a copy of the OpenCode TUI config: the default model, the Zen
-     * provider's key (`provider.opencode.options.apiKey`) and the update checks off (the TUI's
-     * updater reinstalls through the package manager, which never matches the proot-wrapped
-     * binary). Empty values remove their entries; the rest of the config is kept.
+     * Merge the same values into a copy of the OpenCode TUI config: the default model, the chosen
+     * provider's key (`provider.<id>.options.apiKey`; the Go subscription has none) and the update
+     * checks off (the TUI's updater reinstalls through the package manager, which never matches the
+     * proot-wrapped binary). Empty values remove their entries; the rest of the config is kept.
      */
     private fun applyOpenCodeConfig(
         root: Map<*, *>,
@@ -796,13 +803,14 @@ class JsBridge(
         updated["autoupdate"] = false
         updated["update"] = "disable"
         if (config.model != null) updated["model"] = config.model else updated.remove("model")
-        val provider = mutableCopyOf(updated["provider"])
-        val zen = mutableCopyOf(provider["opencode"])
+        val provider = effectiveProvider(config)
+        val providerMap = mutableCopyOf(updated["provider"])
+        val zen = mutableCopyOf(providerMap[provider])
         val options = mutableCopyOf(zen["options"])
-        if (config.apiKey != null) options["apiKey"] = config.apiKey else options.remove("apiKey")
+        if (config.apiKey != null && provider == "opencode") options["apiKey"] = config.apiKey else options.remove("apiKey")
         zen["options"] = options
-        provider["opencode"] = zen
-        updated["provider"] = provider
+        providerMap[provider] = zen
+        updated["provider"] = providerMap
         return updated
     }
 

@@ -211,5 +211,44 @@ internal class JsBridgeModelConfigTest {
         assertEquals("sk-oc", result["apiKey"])
         assertEquals("opencode/glm-5.3", result["model"])
         assertEquals(true, result["hasKey"])
+        assertEquals("opencode", result["provider"])
+    }
+
+    // ── Provider (opencode = Zen, opencode-go = the Go subscription) ──────────
+
+    @Test
+    fun `saveModelConfig with the Go provider writes the model and no key`() {
+        val result = json(bridge.saveModelConfig("""{"provider":"opencode-go","apiKey":"sk-abc","model":"opencode-go/kimi-k3"}"""))
+        assertEquals(true, result["ok"])
+        val saved = json(configFile().readText())
+        // the Go subscription signs in through opencode: no Zen key in the OpenClaw config
+        assertNull(nested(saved, "env", "vars", "OPENCODE_API_KEY"))
+        assertEquals("opencode-go/kimi-k3", nested(saved, "agents", "defaults", "model", "primary"))
+        val oc = json(ocConfigFile().readText())
+        assertEquals("opencode-go/kimi-k3", oc["model"])
+        assertNull(nested(oc, "provider", "opencode-go", "options", "apiKey"))
+    }
+
+    @Test
+    fun `saveModelConfig with the Zen provider writes the key under the opencode provider`() {
+        val result = json(bridge.saveModelConfig("""{"provider":"opencode","apiKey":"sk-abc","model":"opencode/kimi-k3"}"""))
+        assertEquals(true, result["ok"])
+        val oc = json(ocConfigFile().readText())
+        assertEquals("sk-abc", nested(oc, "provider", "opencode", "options", "apiKey"))
+    }
+
+    @Test
+    fun `saveModelConfig refuses an unknown provider`() {
+        val result = json(bridge.saveModelConfig("""{"provider":"openai","model":"opencode/kimi-k3"}"""))
+        assertEquals(false, result["ok"])
+        assertTrue(!configFile().exists(), "a refused save must not write the file")
+    }
+
+    @Test
+    fun `getModelConfig derives the provider from the model`() {
+        json(bridge.saveModelConfig("""{"model":"opencode-go/kimi-k3"}"""))
+        assertEquals("opencode-go", json(bridge.getModelConfig())["provider"])
+        json(bridge.saveModelConfig("""{"model":"opencode/kimi-k3"}"""))
+        assertEquals("opencode", json(bridge.getModelConfig())["provider"])
     }
 }

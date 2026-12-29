@@ -68,9 +68,13 @@ export const en = {
   settings_models: 'Models',
   settings_models_desc: 'OpenCode Zen API key & default model',
 
-  // Settings - Models (OpenCode Zen)
+  // Settings - Models (OpenCode Zen / Go)
   models_title: 'Models',
-  models_desc: 'Set the OpenCode Zen API key and the default model. Saved into the app\'s OpenClaw config and the OpenCode TUI config.',
+  models_desc: 'Choose the provider, its API key (Zen) and the default model. Saved into the app\'s OpenClaw config and the OpenCode TUI config.',
+  models_provider: 'Provider',
+  models_provider_opencode: 'opencode (Zen)',
+  models_provider_go: 'opencode Go',
+  models_provider_go_note: 'Go uses your opencode account subscription; no API key is needed here.',
   models_api_key: 'API key',
   models_api_key_hint: 'Get a key at opencode.ai/zen (OpenCode → API keys).',
   models_api_key_placeholder: 'sk-…',

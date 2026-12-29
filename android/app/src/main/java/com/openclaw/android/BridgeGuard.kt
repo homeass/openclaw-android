@@ -148,16 +148,29 @@ internal object BridgeGuard {
 
     private val modelRegex = Regex("opencode(?:-go)?/[a-z0-9][a-z0-9.-]{0,63}")
 
-    /** The Models screen's saved values: an optional Zen API key and an optional default model. */
+    /**
+     * The two providers the Models screen offers. `opencode` is the Zen provider (API key from
+     * opencode.ai/zen); `opencode-go` is the Go subscription (no API key: the account signs in through
+     * opencode). A model reference starts with its provider id.
+     */
+    val modelProviders: Set<String> = setOf("opencode", "opencode-go")
+
+    /** The provider a saved model reference belongs to (a reference without a prefix is Zen). */
+    fun providerOfModel(model: String?): String =
+        if (model != null && model.startsWith("opencode-go/")) "opencode-go" else "opencode"
+
+    /** The Models screen's saved values: an optional provider, API key and default model. */
     data class ModelConfig(
         val apiKey: String?,
         val model: String?,
+        val provider: String? = null,
     )
 
     /**
-     * Parse the Models screen's save request. Both values are optional (empty removes them); a
-     * non-empty model must be a [isValidModelRef] reference and a key must be plain text.
-     * Returns null when the input is not a map with those two string values.
+     * Parse the Models screen's save request. All values are optional (empty removes them); a
+     * non-empty model must be a [isValidModelRef] reference, a key must be plain text and a provider
+     * must name a [modelProviders] entry (missing means `opencode`, the Zen provider).
+     * Returns null when the input is not a map with those string values.
      */
     fun parseModelConfig(json: String): ModelConfig? {
         val parsed =
@@ -168,6 +181,7 @@ internal object BridgeGuard {
             } ?: return null
         var apiKey: String? = null
         var model: String? = null
+        var provider: String? = null
         for ((key, value) in parsed) {
             when (key) {
                 "apiKey" -> {
@@ -180,10 +194,16 @@ internal object BridgeGuard {
                     if (trimmed.isNotEmpty() && !isValidModelRef(trimmed)) return null
                     model = trimmed.ifEmpty { null }
                 }
+                "provider" -> {
+                    if (value !is String || value.length > 64) return null
+                    val trimmed = value.trim()
+                    if (trimmed.isNotEmpty() && trimmed !in modelProviders) return null
+                    provider = trimmed.ifEmpty { null }
+                }
                 else -> return null
             }
         }
-        return ModelConfig(apiKey, model)
+        return ModelConfig(apiKey, model, provider)
     }
 
     internal const val MAX_API_KEY_CHARS = 256

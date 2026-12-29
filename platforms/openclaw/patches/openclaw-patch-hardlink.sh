@@ -38,6 +38,15 @@
 #       worker that reads it (all of them must agree); a readable namespace is used as before.
 #       F4 is an OPTIONAL class: OpenClaw 2026.9.x has no such code, so finding no target is not a NOTARGET;
 #       a bundle that has the gateway lock function in a form the patch does not know is a NOMATCH.
+#   F5  (Android temp workspaces, backport of fs-safe 0.26.5 / openclaw/fs-safe#982 for the pinned fs-safe 0.24):
+#       fs-safe's temp-workspace ownership check classifies every ancestor of the temp root; on Android /data and
+#       /data/data are owned by AID_SYSTEM (uid 1000, group-writable 0771) and are classified "foreign", so every
+#       temp root under /data is rejected (`temp workspace directory has an untrusted owner ...`): plugin
+#       installs and the last step of `models auth login` fail (openclaw/openclaw#171406). The fix: on android,
+#       uid 1000 is classified "android-system" (trusted like root) and a trusted ancestor group (the system
+#       group, or the calling app's own uid/gid) may group-write while private leaves stay strict. The same code
+#       exists in fs-safe's dist and in the bundles that inline it (2026.10: managed-handoff-runtime.mjs,
+#       package-update-activation-recovery.mjs); all of them are patched.
 #
 # THE TARGETS ARE FOUND BY CONTENT, NOT BY FILE NAME. OpenClaw moves code between bundles from release to release
 # (2026.10 removed dist/worker/ altogether), so a list of names goes stale. The script looks for the marker
@@ -121,6 +130,7 @@ if [ "${#SCAN_ROOTS[@]}" -gt 0 ]; then
         -e 'function moveMigrationArtifact(' -e '__oaMoveMigrationArtifactOrig' \
         -e 'function createNativeCopyFile' -e 'function assertNativeCopyCompleted' \
         -e "$B3_BODY_MARK" -e '/proc/self/ns/pid' \
+        -e 'classifyTempWorkspaceOwner' -e 'hasTrustedAndroidTempAncestorGroup' \
         "${SCAN_ROOTS[@]}" > "$HARDLINK_LIST" 2>/dev/null || true
 fi
 cat > "$HARDLINK_TMP" << 'HARDLINK_JS'
@@ -133,7 +143,7 @@ const listAt = process.argv.indexOf('--list');
 const LIST_FILE = listAt > 0 ? process.argv[listAt + 1] : '';
 let patched = 0, already = 0, problems = 0;
 // how many files each class located (patched or already patched): a class with none is NOTARGET
-const found = { classifier: 0, backup: 0, archive: 0, fssafe: 0 };
+const found = { classifier: 0, backup: 0, archive: 0, fssafe: 0, temp: 0 };
 const read = (f) => fs.readFileSync(f, 'latin1');
 const rel = (f) => path.relative(root, f);
 const FSSAFE_DIST = path.join(root, 'node_modules', '@openclaw', 'fs-safe', 'dist') + path.sep;
@@ -196,6 +206,38 @@ const NS_OLD = /(?<!return )\b([\w$]+)\.statSync\((["'`])\/proc\/self\/ns\/pid\2
 const NS_DONE = /\/proc\/self\/ns\/pid[^;]{0,60}\.ino\.toString\(\); \} catch \{ return "unavailable"; \}/;
 const NS_DEF = /function readGatewayLockProcessNamespace\(/;
 const NATIVE_LIST_DEF = /function assertNativeCopyCompleted\w*\(/;
+
+// ---- F5: Android temp workspaces (backport of fs-safe 0.26.5 / openclaw/fs-safe#982 for the pinned fs-safe
+// 0.24; see the header). Three edits per file that has the temp-workspace code: the owner classification gains
+// "android-system" (uid 1000 on android), a hasTrustedAndroidTempAncestorGroup helper is added, and the
+// writable-mask computation of assertTrustedTempWorkspaceDirectory uses 0o002 for trusted ancestors. The same
+// code exists in fs-safe's dist (4-space, multi-line) and in the bundles that inline it (tabs, one-line); the
+// patterns below accept both, the inserted text is format-free.
+const F5_OWN_DONE = /process\.platform === "android" && \(stat\.uid === 1000 \|\| stat\.uid === 1000n\)/;
+const F5_OWN_OLD = /if \(stat\.uid === 0 \|\| stat\.uid === 0n\)\s*return "root";(\s*if \(process\.platform !== "linux"\)\s*return "foreign";)/;
+const F5_HELPER_DONE = /hasTrustedAndroidTempAncestorGroup/;
+const F5_WARN_DEF = /((?:export )?function warnUnmappedTempWorkspaceAncestor\(\))/;
+const F5_IMPORT_OLD = /import \{ classifyTempWorkspaceOwner, warnUnmappedTempWorkspaceAncestor \} from "\.\/temp-workspace-ownership\.js";/;
+const F5_IMPORT_DONE = /import \{[^}]*hasTrustedAndroidTempAncestorGroup[^}]*\} from "\.\/temp-workspace-ownership\.js";/;
+const F5_MASK_DONE = /hasTrustedAndroidTempAncestorGroup\(stat, uid, ownership\)/;
+const F5_WRITABLE = /const writable = typeof stat\.mode === "bigint"\s*\? \(stat\.mode & 18n\) !== 0n\s*: Number\.isSafeInteger\(stat\.mode\) && stat\.mode >= 0 && \(stat\.mode & (?:18|0o022)\) !== 0;/;
+const F5_REPLAY_OLD = /TEMP_WORKSPACE_NUMERIC_IDENTITY_REPLAY = process\.platform === "linux" \|\| process\.platform === "darwin";/;
+const F5_HELPER_TEXT = `function hasTrustedAndroidTempAncestorGroup(stat, uid, ownership) {
+\tif (process.platform !== "android") return false;
+\tif (ownership === "user" && uid % 100000 >= 10000 && uid % 100000 <= 19999) {
+\t\treturn stat.gid === uid || stat.gid === BigInt(uid);
+\t}
+\tif (ownership !== "android-system" || (stat.gid !== 1000 && stat.gid !== 1000n)) return false;
+\ttry {
+\t\tconst gid = process.getegid?.();
+\t\tconst groups = process.getgroups?.();
+\t\treturn gid !== undefined && Number.isSafeInteger(gid) && gid >= 0 && gid !== 1000 && Array.isArray(groups) &&
+\t\t\tgroups.every((group) => Number.isSafeInteger(group) && group >= 0 && group !== 1000);
+\t} catch {
+\t\treturn false;
+\t}
+}
+`;
 
 // ---- F3: moveMigrationArtifact by rename when the hard link is refused (see the header)
 const B3_MARK = '__oaMoveMigrationArtifactOrig';
@@ -356,6 +398,63 @@ for (const file of [...candidates].sort()) {
         console.log('NOMATCH ' + r + ' (gateway lock pid namespace in a form the patch does not know)'); problems++;
       }
     }
+    // F5: Android temp workspaces. Two file kinds: the ownership module (defines
+    // classifyTempWorkspaceOwner: classification + helper) and the admission module (defines
+    // assertTrustedTempWorkspaceDirectory: writable mask + numeric replay). A bundle that inlines both gets
+    // all edits; a file with neither is not a target.
+    if (s.includes('classifyTempWorkspaceOwner') || s.includes('assertTrustedTempWorkspaceDirectory')) {
+      const f5Before = patched, f5AlreadyBefore = already;
+      if (/function classifyTempWorkspaceOwner\(/.test(s)) {
+        // 1) owner classification: uid 1000 on android is "android-system" (trusted like root)
+        if (F5_OWN_DONE.test(s)) {
+          // already patched (or a newer fs-safe): nothing to do
+        } else if (F5_OWN_OLD.test(s)) {
+          s = s.replace(F5_OWN_OLD, (m, tail) =>
+            'if (stat.uid === 0 || stat.uid === 0n) return "root";' +
+            'if (process.platform === "android" && (stat.uid === 1000 || stat.uid === 1000n)) return "android-system";' +
+            tail);
+        } else {
+          console.log('NOMATCH ' + r + ' (temp workspace: owner classification)'); problems++;
+        }
+        // 2) the trusted-ancestor-group helper, next to the other ownership helpers
+        if (!F5_HELPER_DONE.test(s)) {
+          if (F5_WARN_DEF.test(s)) {
+            s = s.replace(F5_WARN_DEF, (m, pre) => (pre.startsWith('export ') ? 'export ' : '') + F5_HELPER_TEXT + pre);
+          } else {
+            console.log('NOMATCH ' + r + ' (temp workspace: ownership helper anchor)'); problems++;
+          }
+        }
+      }
+      if (/function assertTrustedTempWorkspaceDirectory\(/.test(s)) {
+        // 3) the writable mask: trusted Android ancestors may group-write (private leaves stay strict)
+        if (!F5_MASK_DONE.test(s)) {
+          if (F5_WRITABLE.test(s)) {
+            s = s.replace(F5_WRITABLE,
+              'const writeMask = !privateDirectory && hasTrustedAndroidTempAncestorGroup(stat, uid, ownership) ? 0o002 : 0o022;\n' +
+              'const writable = typeof stat.mode === "bigint" ? (stat.mode & BigInt(writeMask)) !== 0n : Number.isSafeInteger(stat.mode) && stat.mode >= 0 && (stat.mode & writeMask) !== 0;');
+          } else {
+            console.log('NOMATCH ' + r + ' (temp workspace: writable mask)'); problems++;
+          }
+        }
+        // 3b) the module imports the helper next to the other ownership functions (bundles inline it)
+        if (!F5_IMPORT_DONE.test(s) && F5_IMPORT_OLD.test(s)) {
+          s = s.replace(F5_IMPORT_OLD, 'import { classifyTempWorkspaceOwner, hasTrustedAndroidTempAncestorGroup, warnUnmappedTempWorkspaceAncestor } from "./temp-workspace-ownership.js";');
+        }
+        // 4) numeric identity replay: Android answers number ids (as 0.26 does)
+        if (F5_REPLAY_OLD.test(s)) {
+          s = s.replace(F5_REPLAY_OLD, 'TEMP_WORKSPACE_NUMERIC_IDENTITY_REPLAY = process.platform === "linux" || process.platform === "android" || process.platform === "darwin";');
+        }
+      }
+      found.temp++;
+      if (inFsSafe) found.fssafe++;
+      if (patched > f5Before) {
+        console.log((CHECK ? 'TODO ' : 'PATCHED ') + r + ' (temp workspace: Android ancestors)');
+      } else if (already > f5AlreadyBefore) {
+        // counted by an earlier class in this file
+      } else {
+        already++;
+      }
+    }
     // F1b
     if (backupFiles.has(file)) {
       const n = s.split('strategy: "link-required"').length - 1;
@@ -391,6 +490,7 @@ if (!ONLY_B3) {
   if (!found.classifier) { console.log('NOTARGET classifier (HARDLINK_FALLBACK_CODES / native copy fallback)'); problems++; }
   if (!found.backup) { console.log('NOTARGET backup (dist/backup-create-*.mjs)'); problems++; }
   if (needFsSafe && !found.fssafe) { console.log('NOTARGET fs-safe (node_modules/@openclaw/fs-safe/dist: the package depends on it)'); problems++; }
+  if (needFsSafe && !found.temp) { console.log('NOTARGET temp (fs-safe temp-workspace code: the package depends on it)'); problems++; }
 }
 if (!found.archive) { console.log('NOTARGET archive (moveMigrationArtifact)'); problems++; }
 console.log('SUMMARY ' + (CHECK ? 'todo=' : 'patched=') + patched + ' already=' + already + ' problems=' + problems);

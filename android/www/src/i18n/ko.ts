@@ -54,9 +54,13 @@ export const ko = {
   settings_models: '모델',
   settings_models_desc: 'OpenCode Zen API 키와 기본 모델',
 
-  // Settings - Models (OpenCode Zen)
+  // Settings - Models (OpenCode Zen / Go)
   models_title: '모델',
-  models_desc: 'OpenCode Zen API 키와 기본 모델을 설정합니다. 앱의 OpenClaw 설정과 OpenCode TUI 설정에 모두 저장됩니다.',
+  models_desc: '프로바이더와 API 키(Zen), 기본 모델을 설정합니다. 앱의 OpenClaw 설정과 OpenCode TUI 설정에 모두 저장됩니다.',
+  models_provider: '프로바이더',
+  models_provider_opencode: 'opencode (Zen)',
+  models_provider_go: 'opencode Go',
+  models_provider_go_note: 'Go는 opencode 계정 구독을 사용합니다. 여기서 API 키가 필요하지 않습니다.',
   models_api_key: 'API 키',
   models_api_key_hint: 'opencode.ai/zen(OpendCode → API keys)에서 키를 발급받하세요.',
   models_api_key_placeholder: 'sk-…',

@@ -54,9 +54,13 @@ export const zh = {
   settings_models: '模型',
   settings_models_desc: 'OpenCode Zen API 密钥与默认模型',
 
-  // Settings - Models (OpenCode Zen)
+  // Settings - Models (OpenCode Zen / Go)
   models_title: '模型',
-  models_desc: '设置 OpenCode Zen API 密钥和默认模型。同时保存到应用的 OpenClaw 配置和 OpenCode TUI 配置。',
+  models_desc: '选择提供商、API 密钥(Zen)和默认模型。同时保存到应用的 OpenClaw 配置和 OpenCode TUI 配置。',
+  models_provider: '提供商',
+  models_provider_opencode: 'opencode (Zen)',
+  models_provider_go: 'opencode Go',
+  models_provider_go_note: 'Go 使用 opencode 账户订阅，无需 API 密钥。',
   models_api_key: 'API 密钥',
   models_api_key_hint: '在 opencode.ai/zen(OpendCode → API keys)获取密钥。',
   models_api_key_placeholder: 'sk-…',

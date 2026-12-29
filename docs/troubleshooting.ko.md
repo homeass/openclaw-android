@@ -709,3 +709,34 @@ Bun이 패키지 설치 시 하드링크와 심링크를 생성하려고 시도�
 ```bash
 opencode --version
 ```
+
+## 플러그인 설치 시 "temp workspace directory has an untrusted owner" 에러
+
+```
+temp workspace directory has an untrusted owner; use a private temp root owned by the effective user under a trusted directory hierarchy
+```
+
+`openclaw plugins install …` 또는 `models auth login`의 마지막 단계에서 발생합니다.
+
+### 원인
+
+OpenClaw 2026.10.2에 포함된 `@openclaw/fs-safe` 0.24.2의 임시 작업 공간 소유권 검사입니다. Android에서는 `/data`와 `/data/data`가 시스템(uid 1000, 모드 0771) 소유이므로 "foreign"으로 분류되고, `/data` 아래 모든 임시 루트가 거부됩니다. 앱 데이터 경로가 모두 `/data` 아래 therefore 어떤 임시 루트도 통과할 수 없습니다.
+
+### 해결 방법
+
+패치 스크립트 F5(업스트림 수정의 백포트: fs-safe 0.26.5, openclaw/fs-safe#982)가 OpenClaw 설치/업데이트 때마다 자동으로 적용됩니다. 수동 적용:
+
+```bash
+bash ~/.openclaw-android/platforms/openclaw/patches/openclaw-patch-hardlink.sh
+```
+
+상태 확인: `oa --status`의 "Hard-link patch" 줄 또는 `~/.openclaw-android/hardlink-patch.state`.
+
+## 모델 화면에서 프로바이더 선택 (opencode Zen / opencode Go)
+
+Settings → Models 화면 상단의 프로바이더 선택에서 고릅니다.
+
+- **opencode (Zen)**: opencode.ai/zen에서 발급한 API 키와 모델. 키는 `openclaw.json`(env.vars.OPENCODE_API_KEY)과 `opencode.json`(provider.opencode.options.apiKey) 양쪽에 저장됩니다.
+- **opencode Go**: opencode 계정 구독 방식. API 키 입력이 없고 모델만 저장됩니다(`opencode-go/<모델>`).
+
+저장 후 게이트웨이(Dashboard → Gateway)를 다시 시작하면 적용됩니다.
