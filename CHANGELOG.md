@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [App v0.5.8] - 2026-12-29
+
+### Fixed
+
+- **OpenCode TUI: default provider and update loop.** The Settings → Models screen now also writes the OpenCode TUI config (`~/.config/opencode/opencode.json`): the Zen API key (`provider.opencode.options.apiKey`), the default model and the update checks off. The TUI reads its own config, not `openclaw.json`: without it the TUI defaults to the OpenAI provider and fails without an OpenAI key.
+- **OpenCode install: Bun could not start under the glibc loader.** The Bun wrapper and the OpenCode proot wrapper now put `$PREFIX/glibc/lib` on `LD_LIBRARY_PATH` (Bun links `libc.so.6` from there; the loader does not search it on its own).
+- **OpenCode update loop.** `oa --update` reinstalls OpenCode only on a known version difference (the proot wrapper may print something other than a bare version, and a reinstall then never changes what the wrapper runs); the TUI's own update checks are switched off in the generated config.
+
+## [Script v1.3.9] - 2026-12-29
+
+### Fixed
+
+- `install-opencode.sh`: glibc lib path for the Bun wrapper and the OpenCode proot wrapper; the generated OpenCode config switches the update checks off (`autoupdate: false`, `update: "disable"`).
+- `update-core.sh`: the OpenCode version check validates the version string; an unknown current or latest version skips the reinstall instead of repeating it on every update.
+
 ## [App v0.5.7] - 2026-12-29
 
 ### Added

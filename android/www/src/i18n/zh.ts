@@ -56,7 +56,7 @@ export const zh = {
 
   // Settings - Models (OpenCode Zen)
   models_title: '模型',
-  models_desc: '设置 OpenCode Zen API 密钥和默认模型。两个值都保存在应用的 OpenClaw 配置中。',
+  models_desc: '设置 OpenCode Zen API 密钥和默认模型。同时保存到应用的 OpenClaw 配置和 OpenCode TUI 配置。',
   models_api_key: 'API 密钥',
   models_api_key_hint: '在 opencode.ai/zen(OpendCode → API keys)获取密钥。',
   models_api_key_placeholder: 'sk-…',

@@ -151,4 +151,65 @@ internal class JsBridgeModelConfigTest {
         assertEquals("opencode/glm-5.3", result["model"])
         assertEquals(true, result["hasKey"])
     }
+
+    // ── OpenCode TUI config (~/.config/opencode/opencode.json) ────────────────
+
+    private fun ocConfigFile(): File = File(home, ".config/opencode/opencode.json")
+
+    @Test
+    fun `saveModelConfig writes the OpenCode TUI config with key, model and updates off`() {
+        val result = json(bridge.saveModelConfig("""{"apiKey":"sk-abc","model":"opencode/kimi-k3"}"""))
+        assertEquals(true, result["ok"])
+        val saved = json(ocConfigFile().readText())
+        assertEquals("sk-abc", nested(saved, "provider", "opencode", "options", "apiKey"))
+        assertEquals("opencode/kimi-k3", saved["model"])
+        assertEquals(false, saved["autoupdate"])
+        assertEquals("disable", saved["update"])
+    }
+
+    @Test
+    fun `saveModelConfig keeps the rest of the OpenCode config`() {
+        ocConfigFile().parentFile?.mkdirs()
+        ocConfigFile().writeText("""{"theme":"dark","provider":{"anthropic":{"options":{"baseURL":"https://x"}}}}""")
+        val result = json(bridge.saveModelConfig("""{"apiKey":"sk-abc","model":"opencode/kimi-k3"}"""))
+        assertEquals(true, result["ok"])
+        val saved = json(ocConfigFile().readText())
+        assertEquals("dark", saved["theme"])
+        assertEquals("https://x", nested(saved, "provider", "anthropic", "options", "baseURL"))
+        assertEquals("sk-abc", nested(saved, "provider", "opencode", "options", "apiKey"))
+    }
+
+    @Test
+    fun `saveModelConfig refuses an unparseable OpenCode config`() {
+        ocConfigFile().parentFile?.mkdirs()
+        ocConfigFile().writeText("not json")
+        val result = json(bridge.saveModelConfig("""{"apiKey":"sk-abc","model":"opencode/kimi-k3"}"""))
+        assertEquals(false, result["ok"])
+        assertEquals("not json", ocConfigFile().readText(), "the file must stay as it was")
+    }
+
+    @Test
+    fun `empty values remove the OpenCode config entries`() {
+        ocConfigFile().parentFile?.mkdirs()
+        ocConfigFile().writeText(
+            """{"model":"opencode/kimi-k3","provider":{"opencode":{"options":{"apiKey":"sk-abc"}}}}""",
+        )
+        val result = json(bridge.saveModelConfig("""{"apiKey":"","model":""}"""))
+        assertEquals(true, result["ok"])
+        val saved = json(ocConfigFile().readText())
+        assertNull(saved["model"])
+        assertNull(nested(saved, "provider", "opencode", "options", "apiKey"))
+    }
+
+    @Test
+    fun `getModelConfig falls back to the OpenCode config when OpenClaw has none`() {
+        ocConfigFile().parentFile?.mkdirs()
+        ocConfigFile().writeText(
+            """{"model":"opencode/glm-5.3","provider":{"opencode":{"options":{"apiKey":"sk-oc"}}}}""",
+        )
+        val result = json(bridge.getModelConfig())
+        assertEquals("sk-oc", result["apiKey"])
+        assertEquals("opencode/glm-5.3", result["model"])
+        assertEquals(true, result["hasKey"])
+    }
 }

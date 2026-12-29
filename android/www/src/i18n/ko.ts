@@ -56,7 +56,7 @@ export const ko = {
 
   // Settings - Models (OpenCode Zen)
   models_title: '모델',
-  models_desc: 'OpenCode Zen API 키와 기본 모델을 설정합니다. 두 값 모두 앱의 OpenClaw 설정에 저장됩니다.',
+  models_desc: 'OpenCode Zen API 키와 기본 모델을 설정합니다. 앱의 OpenClaw 설정과 OpenCode TUI 설정에 모두 저장됩니다.',
   models_api_key: 'API 키',
   models_api_key_hint: 'opencode.ai/zen(OpendCode → API keys)에서 키를 발급받하세요.',
   models_api_key_placeholder: 'sk-…',

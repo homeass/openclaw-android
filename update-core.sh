@@ -782,21 +782,27 @@ else
     command -v opencode &>/dev/null && OPENCODE_INSTALLED=true
 
     if [ "$OPENCODE_INSTALLED" = true ]; then
-        CURRENT_OC_VER=$(opencode --version 2>/dev/null || echo "")
-        LATEST_OC_VER=$(npm view opencode-ai version 2>/dev/null || echo "")
+        CURRENT_OC_VER=$(opencode --version 2>/dev/null | head -1 | tr -d ' \r' || echo "")
+        LATEST_OC_VER=$(npm view opencode-ai version 2>/dev/null | head -1 | tr -d ' \r' || echo "")
 
-        if [ -n "$CURRENT_OC_VER" ] && [ -n "$LATEST_OC_VER" ] && [ "$CURRENT_OC_VER" = "$LATEST_OC_VER" ]; then
-            echo -e "${GREEN}[OK]${NC}   OpenCode $CURRENT_OC_VER is already the latest"
-        else
-            if [ -n "$CURRENT_OC_VER" ] && [ -n "$LATEST_OC_VER" ] && [ "$CURRENT_OC_VER" != "$LATEST_OC_VER" ]; then
-                echo "OpenCode update available: $CURRENT_OC_VER -> $LATEST_OC_VER"
-            fi
-            echo "  (This may take a few minutes for package download and binary processing)"
-            if bash "$RELEASE_TMP/scripts/install-opencode.sh"; then
-                echo -e "${GREEN}[OK]${NC}   OpenCode ${LATEST_OC_VER:-} updated"
+        # Only reinstall on a known version difference. The proot wrapper may print
+        # something else than a bare version (or nothing); a reinstall then never
+        # changes what the wrapper runs, so every update would repeat it (loop).
+        OC_VER_RE='^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$'
+        if [[ "$CURRENT_OC_VER" =~ $OC_VER_RE ]] && [[ "$LATEST_OC_VER" =~ $OC_VER_RE ]]; then
+            if [ "$CURRENT_OC_VER" = "$LATEST_OC_VER" ]; then
+                echo -e "${GREEN}[OK]${NC}   OpenCode $CURRENT_OC_VER is already the latest"
             else
-                echo -e "${YELLOW}[WARN]${NC} OpenCode update failed (non-critical)"
+                echo "OpenCode update available: $CURRENT_OC_VER -> $LATEST_OC_VER"
+                echo "  (This may take a few minutes for package download and binary processing)"
+                if bash "$RELEASE_TMP/scripts/install-opencode.sh"; then
+                    echo -e "${GREEN}[OK]${NC}   OpenCode ${LATEST_OC_VER} updated"
+                else
+                    echo -e "${YELLOW}[WARN]${NC} OpenCode update failed (non-critical)"
+                fi
             fi
+        else
+            echo -e "${GREEN}[OK]${NC}   OpenCode version check skipped (current=${CURRENT_OC_VER:-unknown}, latest=${LATEST_OC_VER:-unknown})"
         fi
     else
         echo -e "${YELLOW}[SKIP]${NC} OpenCode not installed"

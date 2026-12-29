@@ -70,7 +70,7 @@ export const en = {
 
   // Settings - Models (OpenCode Zen)
   models_title: 'Models',
-  models_desc: 'Set the OpenCode Zen API key and the default model. Both are saved in the app\'s OpenClaw config.',
+  models_desc: 'Set the OpenCode Zen API key and the default model. Saved into the app\'s OpenClaw config and the OpenCode TUI config.',
   models_api_key: 'API key',
   models_api_key_hint: 'Get a key at opencode.ai/zen (OpenCode → API keys).',
   models_api_key_placeholder: 'sk-…',

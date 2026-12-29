@@ -88,12 +88,14 @@ create_proot_wrapper() {
     local name="$4"
 
     cat > "$wrapper_path" << WRAPPER
-#!/data/data/com.termux/files/usr/bin/bash
+#!$PREFIX/bin/bash
 # $name wrapper — proot + ld.so concatenation
 # proot: intercepts raw syscalls (Bun uses inline asm, not glibc calls)
 # ld.so concat: fixes /proc/self/exe offset for embedded JS
 # unset LD_PRELOAD: prevents Bionic libtermux-exec.so version mismatch
+# glibc libs: the binary links libc.so.6 from \$PREFIX/glibc/lib (bound into proot)
 unset LD_PRELOAD
+export LD_LIBRARY_PATH="$PREFIX/glibc/lib:\${LD_LIBRARY_PATH:-}"
 exec proot \\
   -R "$PROOT_ROOT" \\
   -b "\$PREFIX:\$PREFIX" \\
@@ -132,11 +134,14 @@ else
 fi
 
 # Bun itself needs grun to run (it's a glibc binary)
-# Create a temporary wrapper for bun
+# Create a temporary wrapper for bun. The glibc library dir must be on
+# LD_LIBRARY_PATH: bun links libc.so.6 and friends from $PREFIX/glibc/lib,
+# and the loader does not search there on its own.
 BUN_WRAPPER=$(mktemp "$PREFIX/tmp/bun-wrapper.XXXXXX")
 cat > "$BUN_WRAPPER" << WRAPPER
-#!/data/data/com.termux/files/usr/bin/bash
+#!$PREFIX/bin/bash
 unset LD_PRELOAD
+export LD_LIBRARY_PATH="$PREFIX/glibc/lib:\${LD_LIBRARY_PATH:-}"
 exec "$GLIBC_LDSO" "$BUN_BIN" "\$@"
 WRAPPER
 chmod +x "$BUN_WRAPPER"
@@ -215,9 +220,15 @@ OPENCODE_CONFIG="$OPENCODE_CONFIG_DIR/opencode.json"
 mkdir -p "$OPENCODE_CONFIG_DIR"
 
 if [ ! -f "$OPENCODE_CONFIG" ]; then
+    # Update checks off: the TUI's updater compares the compiled-in version with the
+    # registry and reinstalls through the package manager. Under the proot wrapper the
+    # installed binary never matches, so every launch would reinstall (loop). The app's
+    # Settings → Models screen manages the Zen key and default model instead.
     cat > "$OPENCODE_CONFIG" << 'CONFIG'
 {
-  "$schema": "https://opencode.ai/config.json"
+  "$schema": "https://opencode.ai/config.json",
+  "autoupdate": false,
+  "update": "disable"
 }
 CONFIG
     echo -e "${GREEN}[OK]${NC}   OpenCode config created"

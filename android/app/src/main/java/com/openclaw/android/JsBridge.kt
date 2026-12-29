@@ -679,9 +679,17 @@ class JsBridge(
         java.io.File(bootstrapManager.homeDir, ".openclaw/openclaw.json")
 
     /**
-     * The saved OpenCode Zen key and default model, read from [openclawConfigFile]. The key comes
-     * back as-is (the file is inside the app's private storage); a missing or unreadable file reads
-     * as "nothing saved".
+     * The OpenCode TUI's own config: `$HOME/.config/opencode/opencode.json`. The TUI reads this
+     * file (not openclaw.json): without a provider here it defaults to OpenAI and fails without an
+     * OpenAI key. [saveModelConfig] keeps the two in step.
+     */
+    private fun opencodeConfigFile(): java.io.File =
+        java.io.File(bootstrapManager.homeDir, ".config/opencode/opencode.json")
+
+    /**
+     * The saved OpenCode Zen key and default model, read from [openclawConfigFile] (falling back to
+     * [opencodeConfigFile] when OpenClaw has none saved). The key comes back as-is (the files are
+     * inside the app's private storage); a missing or unreadable file reads as "nothing saved".
      */
     @JavascriptInterface
     fun getModelConfig(): String {
@@ -695,6 +703,16 @@ class JsBridge(
                 model = stringAtPath(root, "agents", "defaults", "model", "primary")
             }
         }
+        if (apiKey == null || model == null) {
+            val oc = opencodeConfigFile()
+            if (oc.isFile) {
+                runCatching {
+                    val root = gson.fromJson(oc.readText(), Map::class.java) as? Map<*, *> ?: return@runCatching
+                    if (apiKey == null) apiKey = stringAtPath(root, "provider", "opencode", "options", "apiKey")
+                    if (model == null) model = stringAtPath(root, "model")
+                }
+            }
+        }
         return gson.toJson(
             mapOf(
                 "apiKey" to apiKey,
@@ -705,14 +723,17 @@ class JsBridge(
     }
 
     /**
-     * Save the Models screen's values into [openclawConfigFile], keeping the rest of the config.
-     * An empty key or model removes its entry. Returns `{ok, error?}`; the file is written with
-     * pretty-printed JSON. A file that exists but cannot be parsed is refused (not overwritten).
+     * Save the Models screen's values into [openclawConfigFile] and [opencodeConfigFile], keeping
+     * the rest of each config. An empty key or model removes its entry. Returns `{ok, error?}`; the
+     * files are written with pretty-printed JSON. A file that exists but cannot be parsed is
+     * refused (not overwritten). The OpenCode TUI config gets the same key and model (the TUI's
+     * Zen provider is `opencode`) plus its update checks switched off.
      */
     @JavascriptInterface
     fun saveModelConfig(json: String): String {
         val config = BridgeGuard.parseModelConfig(json) ?: return resultMapOf(false, "Invalid config")
         val file = openclawConfigFile()
+        val ocFile = opencodeConfigFile()
         return runCatching {
             val root =
                 if (file.isFile) {
@@ -724,6 +745,16 @@ class JsBridge(
             val updated = applyModelConfig(root, config)
             file.parentFile?.mkdirs()
             file.writeText(gsonPretty.toJson(updated) + "\n")
+            val ocRoot =
+                if (ocFile.isFile) {
+                    gson.fromJson(ocFile.readText(), Map::class.java) as? Map<*, *>
+                        ?: return resultMapOf(false, "OpenCode config file is not valid JSON")
+                } else {
+                    emptyMap<String, Any?>()
+                }
+            val ocUpdated = applyOpenCodeConfig(ocRoot, config)
+            ocFile.parentFile?.mkdirs()
+            ocFile.writeText(gsonPretty.toJson(ocUpdated) + "\n")
             resultMapOf(true)
         }.getOrElse { resultMapOf(false, it.message ?: "Write failed") }
     }
@@ -748,6 +779,30 @@ class JsBridge(
         defaults["model"] = model
         agents["defaults"] = defaults
         updated["agents"] = agents
+        return updated
+    }
+
+    /**
+     * Merge the same values into a copy of the OpenCode TUI config: the default model, the Zen
+     * provider's key (`provider.opencode.options.apiKey`) and the update checks off (the TUI's
+     * updater reinstalls through the package manager, which never matches the proot-wrapped
+     * binary). Empty values remove their entries; the rest of the config is kept.
+     */
+    private fun applyOpenCodeConfig(
+        root: Map<*, *>,
+        config: BridgeGuard.ModelConfig,
+    ): Map<String, Any?> {
+        val updated = LinkedHashMap<String, Any?>(root as Map<String, Any?>)
+        updated["autoupdate"] = false
+        updated["update"] = "disable"
+        if (config.model != null) updated["model"] = config.model else updated.remove("model")
+        val provider = mutableCopyOf(updated["provider"])
+        val zen = mutableCopyOf(provider["opencode"])
+        val options = mutableCopyOf(zen["options"])
+        if (config.apiKey != null) options["apiKey"] = config.apiKey else options.remove("apiKey")
+        zen["options"] = options
+        provider["opencode"] = zen
+        updated["provider"] = provider
         return updated
     }
 
