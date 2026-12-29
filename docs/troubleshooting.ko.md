@@ -740,3 +740,24 @@ Settings → Models 화면 상단의 프로바이더 선택에서 고릅니다.
 - **opencode Go**: opencode 계정 구독 방식. API 키 입력이 없고 모델만 저장됩니다(`opencode-go/<모델>`).
 
 저장 후 게이트웨이(Dashboard → Gateway)를 다시 시작하면 적용됩니다.
+
+## 플러그인 설치 시 "incompatible with this OpenClaw runtime" 에러
+
+```
+@openclaw/opencode-provider@2026.12.22 is incompatible with this OpenClaw runtime;
+use @openclaw/opencode-provider@2026.10.2
+```
+
+OpenCode Zen 프로바이더 플러그인 설치(catalog → Download from npm)가 실패한다.
+
+### 원인
+
+공식 프로바이더 catalog의 npmSpec에 버전 고정가 없어서 npm latest(2026.12.22)가 설치된다. 새 플러그인의 plugin API(`>=2026.12.22`)는 고정된 OpenClaw 2026.10.2 runtime보다 mới해서 설치 중지가 된다.
+
+### 해결 방법
+
+패치 스크립트 F6이 catalog의 모든 npmSpec을 고정 OpenClaw 버전으로 맞춘다(OpenClaw 설치/업데이트마다 자동 적용). 수동 적용:
+
+```bash
+bash ~/.openclaw-android/platforms/openclaw/patches/openclaw-patch-hardlink.sh
+```

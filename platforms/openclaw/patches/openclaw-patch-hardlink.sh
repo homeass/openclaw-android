@@ -47,6 +47,11 @@
 #       group, or the calling app's own uid/gid) may group-write while private leaves stay strict. The same code
 #       exists in fs-safe's dist and in the bundles that inline it (2026.10: managed-handoff-runtime.mjs,
 #       package-update-activation-recovery.mjs); all of them are patched.
+#   F6  (catalog plugin version pin): the official external-provider catalog (the OpenCode Zen provider is
+#       `@openclaw/opencode-provider`) ships unpinned npmSpecs, so a plugin install resolves npm's latest; a
+#       newer plugin needs a newer plugin API than the pinned runtime offers and the install stops
+#       ("incompatible with this OpenClaw runtime"). The @openclaw/* plugin packages follow the OpenClaw
+#       release version, so every catalog npmSpec is pinned to the runtime's own version (2026.10.2).
 #
 # THE TARGETS ARE FOUND BY CONTENT, NOT BY FILE NAME. OpenClaw moves code between bundles from release to release
 # (2026.10 removed dist/worker/ altogether), so a list of names goes stale. The script looks for the marker
@@ -131,6 +136,7 @@ if [ "${#SCAN_ROOTS[@]}" -gt 0 ]; then
         -e 'function createNativeCopyFile' -e 'function assertNativeCopyCompleted' \
         -e "$B3_BODY_MARK" -e '/proc/self/ns/pid' \
         -e 'classifyTempWorkspaceOwner' -e 'hasTrustedAndroidTempAncestorGroup' \
+        -e '"npmSpec"' \
         "${SCAN_ROOTS[@]}" > "$HARDLINK_LIST" 2>/dev/null || true
 fi
 cat > "$HARDLINK_TMP" << 'HARDLINK_JS'
@@ -143,15 +149,17 @@ const listAt = process.argv.indexOf('--list');
 const LIST_FILE = listAt > 0 ? process.argv[listAt + 1] : '';
 let patched = 0, already = 0, problems = 0;
 // how many files each class located (patched or already patched): a class with none is NOTARGET
-const found = { classifier: 0, backup: 0, archive: 0, fssafe: 0, temp: 0 };
+const found = { classifier: 0, backup: 0, archive: 0, fssafe: 0, temp: 0, catalog: 0 };
 const read = (f) => fs.readFileSync(f, 'latin1');
 const rel = (f) => path.relative(root, f);
 const FSSAFE_DIST = path.join(root, 'node_modules', '@openclaw', 'fs-safe', 'dist') + path.sep;
 // the package declares fs-safe: then a file of it has to be found (not required for --only-b3: not unpacked yet)
 let needFsSafe = false;
+let ocver = '';
 try {
   const pj = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   needFsSafe = !!(pj.dependencies && pj.dependencies['@openclaw/fs-safe']);
+  ocver = typeof pj.version === 'string' ? pj.version : '';
 } catch (e) { /* an unreadable package.json: not required */ }
 // Atomic: a full disk must not leave a cut-off bundle (a broken OpenClaw); write a temp file next to it, then
 // rename it over the original. A failed write is a problem (counted, reported), the original stays as it was.
@@ -222,6 +230,14 @@ const F5_IMPORT_DONE = /import \{[^}]*hasTrustedAndroidTempAncestorGroup[^}]*\} 
 const F5_MASK_DONE = /hasTrustedAndroidTempAncestorGroup\(stat, uid, ownership\)/;
 const F5_WRITABLE = /const writable = typeof stat\.mode === "bigint"\s*\? \(stat\.mode & 18n\) !== 0n\s*: Number\.isSafeInteger\(stat\.mode\) && stat\.mode >= 0 && \(stat\.mode & (?:18|0o022)\) !== 0;/;
 const F5_REPLAY_OLD = /TEMP_WORKSPACE_NUMERIC_IDENTITY_REPLAY = process\.platform === "linux" \|\| process\.platform === "darwin";/;
+// ---- F6: pin the official catalog's plugin npmSpecs to the pinned OpenClaw version. The catalog
+// (external provider plugins, e.g. @openclaw/opencode-provider for the OpenCode Zen provider) ships
+// unpinned specs, so a plugin install resolves npm's latest; a newer plugin needs a newer plugin API
+// than the pinned runtime offers and the install stops ("incompatible with this OpenClaw runtime").
+// The @openclaw/* plugin packages follow the OpenClaw release version, so pin each spec to the
+// runtime's own version. Idempotent: a spec that already carries a version or tag is left alone.
+const F6_SPEC_OLD = /("npmSpec":\s*"@openclaw\/[a-z0-9-]+)"/;
+const F6_SPEC_DONE = /("npmSpec":\s*"@openclaw\/[a-z0-9-]+)@/;
 const F5_HELPER_TEXT = `function hasTrustedAndroidTempAncestorGroup(stat, uid, ownership) {
 \tif (process.platform !== "android") return false;
 \tif (ownership === "user" && uid % 100000 >= 10000 && uid % 100000 <= 19999) {
@@ -455,6 +471,19 @@ for (const file of [...candidates].sort()) {
         already++;
       }
     }
+    // F6: pin the catalog's plugin npmSpecs to the runtime version (files with an @openclaw spec)
+    if (s.includes('"npmSpec"') && s.includes('@openclaw/')) {
+      found.catalog++;
+      if (F6_SPEC_OLD.test(s)) {
+        s = s.replace(new RegExp(F6_SPEC_OLD.source, 'g'), '$1@' + ocver + '"');
+        patched++;
+        console.log((CHECK ? 'TODO ' : 'PATCHED ') + r + ' (catalog: pin plugin npmSpecs to ' + ocver + ')');
+      } else if (F6_SPEC_DONE.test(s)) {
+        already++;
+      } else {
+        console.log('NOMATCH ' + r + ' (catalog: npmSpec)'); problems++;
+      }
+    }
     // F1b
     if (backupFiles.has(file)) {
       const n = s.split('strategy: "link-required"').length - 1;
@@ -491,6 +520,7 @@ if (!ONLY_B3) {
   if (!found.backup) { console.log('NOTARGET backup (dist/backup-create-*.mjs)'); problems++; }
   if (needFsSafe && !found.fssafe) { console.log('NOTARGET fs-safe (node_modules/@openclaw/fs-safe/dist: the package depends on it)'); problems++; }
   if (needFsSafe && !found.temp) { console.log('NOTARGET temp (fs-safe temp-workspace code: the package depends on it)'); problems++; }
+  if (!found.catalog) { console.log('NOTARGET catalog (official provider catalog npmSpecs)'); problems++; }
 }
 if (!found.archive) { console.log('NOTARGET archive (moveMigrationArtifact)'); problems++; }
 console.log('SUMMARY ' + (CHECK ? 'todo=' : 'patched=') + patched + ' already=' + already + ' problems=' + problems);

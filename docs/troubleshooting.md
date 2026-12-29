@@ -740,3 +740,24 @@ The Settings → Models screen starts with a provider choice:
 - **opencode Go**: the opencode account subscription; no API key input, only the model (`opencode-go/<model>`).
 
 Restart the gateway (Dashboard → Gateway) after saving.
+
+## Plugin install fails with "incompatible with this OpenClaw runtime"
+
+```
+@openclaw/opencode-provider@2026.12.22 is incompatible with this OpenClaw runtime;
+use @openclaw/opencode-provider@2026.10.2
+```
+
+The OpenCode Zen provider plugin install (catalog → Download from npm) fails.
+
+### Cause
+
+The official external-provider catalog ships unpinned npmSpecs, so a plugin install resolves npm's latest (2026.12.22); the newer plugin API (`>=2026.12.22`) is newer than the pinned OpenClaw 2026.10.2 runtime and the install stops.
+
+### Fix
+
+Patch class F6 pins every catalog npmSpec to the pinned OpenClaw version (applied automatically on every OpenClaw install or update). Manually:
+
+```bash
+bash ~/.openclaw-android/platforms/openclaw/patches/openclaw-patch-hardlink.sh
+```

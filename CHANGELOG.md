@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [App v0.5.10] - 2026-12-29
+
+### Fixed
+
+- **OpenCode Zen plugin install: version incompatible with the pinned runtime (Debug report 4).** The official external-provider catalog ships unpinned npmSpecs, so a plugin install resolves npm's latest (`@openclaw/opencode-provider@2026.12.22`), whose plugin API (`>=2026.12.22`) is newer than the pinned OpenClaw 2026.10.2 runtime; the install stops with "incompatible with this OpenClaw runtime". Hard-link patch class F6 pins every catalog npmSpec to the runtime's own version (the `@openclaw/*` plugin packages follow the OpenClaw release version).
+
+## [Script v1.4.1] - 2026-12-29
+
+### Fixed
+
+- `openclaw-patch-hardlink.sh` (class F6): pin the catalog plugin npmSpecs to the pinned OpenClaw version (see App v0.5.10).
+
 ## [App v0.5.9] - 2026-12-29
 
 ### Added
