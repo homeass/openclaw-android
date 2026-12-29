@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [App v0.5.13] - 2026-12-29
+
+### Fixed
+
+- **Terminal shell startup errors.** The termux bash reads its system-wide rc from the hardcoded Termux home, which the app sandbox cannot read: every interactive shell printed "bash.bashrc: Permission denied". Terminal sessions now start bash with `--norc --rcfile <HOME>/.bashrc` (system-wide rc skipped, the user's own loaded).
+
 ## [App v0.5.12] - 2026-12-29
 
 ### Fixed

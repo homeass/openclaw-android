@@ -21,6 +21,7 @@ class TerminalSessionManager(
         fun create(
             shell: String,
             cwd: String,
+            args: Array<String>,
             env: Array<String>,
             transcriptRows: Int,
             client: TerminalSessionClient,
@@ -32,8 +33,8 @@ class TerminalSessionManager(
         private const val TRANSCRIPT_ROWS = 2000
 
         private val REAL_SESSIONS =
-            SessionFactory { shell, cwd, env, rows, client ->
-                TerminalSession(shell, cwd, arrayOf<String>(), env, rows, client)
+            SessionFactory { shell, cwd, args, env, rows, client ->
+                TerminalSession(shell, cwd, args, env, rows, client)
             }
     }
 
@@ -90,11 +91,21 @@ class TerminalSessionManager(
             } else {
                 "/system/bin/sh"
             }
+        // The termux bash reads a system-wide rc from its hardcoded home (/data/data/com.termux/…),
+        // which the app cannot read: every interactive shell reports "bash.bashrc: Permission denied".
+        // --norc skips the system-wide and the default user rc; --rcfile loads the user's own.
+        val shellArgs =
+            if (shell.endsWith("/bash")) {
+                arrayOf("--norc", "--rcfile", "$homeDir/.bashrc")
+            } else {
+                arrayOf<String>()
+            }
 
         val session =
             sessionFactory.create(
                 shell,
                 homeDir,
+                shellArgs,
                 env.entries.map { "${it.key}=${it.value}" }.toTypedArray(),
                 TRANSCRIPT_ROWS,
                 sessionClient,

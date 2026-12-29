@@ -53,7 +53,7 @@ class SessionCreationThreadContractTest {
 
     private fun manager(isUiThread: () -> Boolean): TerminalSessionManager {
         val factory =
-            TerminalSessionManager.SessionFactory { _, _, _, _, _ ->
+            TerminalSessionManager.SessionFactory { _, _, _, _, _, _ ->
                 createdOn.set(Thread.currentThread().name)
                 mockk<TerminalSession>(relaxed = true)
             }
@@ -87,7 +87,7 @@ class SessionCreationThreadContractTest {
                 mockk<TerminalSessionClient>(relaxed = true),
                 mockk<EventBridge>(relaxed = true),
                 { false },
-                TerminalSessionManager.SessionFactory { _, _, _, _, _ -> error("no pty") },
+                TerminalSessionManager.SessionFactory { _, _, _, _, _, _ -> error("no pty") },
             )
         val thrown = runCatching { failing.createSession() }.exceptionOrNull()
         assertEquals("no pty", thrown?.message)
