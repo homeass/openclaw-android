@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [App v0.5.12] - 2026-12-29
+
+### Fixed
+
+- **OpenCode provider keys are per provider (Debug report 5 follow-up).** The Go endpoints reject a Zen key, so the Models screen saves the Go key under `env.vars.OPENCODE_GO_API_KEY` (Zen keeps `OPENCODE_API_KEY`) and reads each provider's own var back; the Go note says the keys are separate.
+
 ## [App v0.5.11] - 2026-12-29
 
 ### Added

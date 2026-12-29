@@ -674,6 +674,8 @@ class JsBridge(
     // Model config domain (OpenCode Zen)
     // ═══════════════════════════════════════════
 
+    private val goProvider = "opencode-go"
+
     /** OpenClaw's config file: `$HOME/.openclaw/openclaw.json` (HOME is the app's files/home). */
     private fun openclawConfigFile(): java.io.File =
         java.io.File(bootstrapManager.homeDir, ".openclaw/openclaw.json")
@@ -699,8 +701,10 @@ class JsBridge(
         if (file.isFile) {
             runCatching {
                 val root = gson.fromJson(file.readText(), Map::class.java) as? Map<*, *> ?: return@runCatching
-                apiKey = stringAtPath(root, "env", "vars", "OPENCODE_API_KEY")
                 model = stringAtPath(root, "agents", "defaults", "model", "primary")
+                // the key lives under the provider's own var: Zen OPENCODE_API_KEY, Go OPENCODE_GO_API_KEY
+                val keyVar = if (BridgeGuard.providerOfModel(model) == goProvider) "OPENCODE_GO_API_KEY" else "OPENCODE_API_KEY"
+                apiKey = stringAtPath(root, "env", "vars", keyVar)
             }
         }
         if (apiKey == null || model == null) {
@@ -769,10 +773,12 @@ class JsBridge(
     ): Map<String, Any?> {
         val updated = LinkedHashMap<String, Any?>(root as Map<String, Any?>)
         val provider = effectiveProvider(config)
-        // env.vars.OPENCODE_API_KEY (shared by Zen and Go: both provider plugins read it)
+        // env vars: Zen reads OPENCODE_API_KEY/OPENCODE_ZEN_API_KEY; the Go endpoints reject a
+        // Zen key, so a Go key goes to its own var (OPENCODE_GO_API_KEY)
         val env = mutableCopyOf(updated["env"])
         val vars = mutableCopyOf(env["vars"])
-        if (config.apiKey != null) vars["OPENCODE_API_KEY"] = config.apiKey else vars.remove("OPENCODE_API_KEY")
+        val keyVar = if (provider == goProvider) "OPENCODE_GO_API_KEY" else "OPENCODE_API_KEY"
+        if (config.apiKey != null) vars[keyVar] = config.apiKey else vars.remove(keyVar)
         env["vars"] = vars
         updated["env"] = env
         // agents.defaults.model.primary

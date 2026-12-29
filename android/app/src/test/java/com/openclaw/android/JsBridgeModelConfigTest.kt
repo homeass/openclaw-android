@@ -221,8 +221,8 @@ internal class JsBridgeModelConfigTest {
         val result = json(bridge.saveModelConfig("""{"provider":"opencode-go","apiKey":"sk-abc","model":"opencode-go/kimi-k3"}"""))
         assertEquals(true, result["ok"])
         val saved = json(configFile().readText())
-        // Zen and Go share OPENCODE_API_KEY: both provider plugins read it
-        assertEquals("sk-abc", nested(saved, "env", "vars", "OPENCODE_API_KEY"))
+        // the Go endpoints reject a Zen key: the Go key lives in its own var
+        assertEquals("sk-abc", nested(saved, "env", "vars", "OPENCODE_GO_API_KEY"))
         assertEquals("opencode-go/kimi-k3", nested(saved, "agents", "defaults", "model", "primary"))
         val oc = json(ocConfigFile().readText())
         assertEquals("opencode-go/kimi-k3", oc["model"])
@@ -235,7 +235,7 @@ internal class JsBridgeModelConfigTest {
         val result = json(bridge.saveModelConfig("""{"provider":"opencode-go","apiKey":"","model":"opencode-go/kimi-k3"}"""))
         assertEquals(true, result["ok"])
         val saved = json(configFile().readText())
-        assertNull(nested(saved, "env", "vars", "OPENCODE_API_KEY"))
+        assertNull(nested(saved, "env", "vars", "OPENCODE_GO_API_KEY"))
         val oc = json(ocConfigFile().readText())
         assertNull(nested(oc, "provider", "opencode-go", "options", "apiKey"))
     }
