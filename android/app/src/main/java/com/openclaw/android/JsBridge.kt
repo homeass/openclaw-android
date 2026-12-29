@@ -709,6 +709,7 @@ class JsBridge(
                 runCatching {
                     val root = gson.fromJson(oc.readText(), Map::class.java) as? Map<*, *> ?: return@runCatching
                     if (apiKey == null) apiKey = stringAtPath(root, "provider", "opencode", "options", "apiKey")
+                    if (apiKey == null) apiKey = stringAtPath(root, "provider", "opencode-go", "options", "apiKey")
                     if (model == null) model = stringAtPath(root, "model")
                 }
             }
@@ -768,10 +769,10 @@ class JsBridge(
     ): Map<String, Any?> {
         val updated = LinkedHashMap<String, Any?>(root as Map<String, Any?>)
         val provider = effectiveProvider(config)
-        // env.vars.OPENCODE_API_KEY (the Zen key; the Go subscription signs in through opencode)
+        // env.vars.OPENCODE_API_KEY (shared by Zen and Go: both provider plugins read it)
         val env = mutableCopyOf(updated["env"])
         val vars = mutableCopyOf(env["vars"])
-        if (config.apiKey != null && provider == "opencode") vars["OPENCODE_API_KEY"] = config.apiKey else vars.remove("OPENCODE_API_KEY")
+        if (config.apiKey != null) vars["OPENCODE_API_KEY"] = config.apiKey else vars.remove("OPENCODE_API_KEY")
         env["vars"] = vars
         updated["env"] = env
         // agents.defaults.model.primary
@@ -807,7 +808,7 @@ class JsBridge(
         val providerMap = mutableCopyOf(updated["provider"])
         val zen = mutableCopyOf(providerMap[provider])
         val options = mutableCopyOf(zen["options"])
-        if (config.apiKey != null && provider == "opencode") options["apiKey"] = config.apiKey else options.remove("apiKey")
+        if (config.apiKey != null) options["apiKey"] = config.apiKey else options.remove("apiKey")
         zen["options"] = options
         providerMap[provider] = zen
         updated["provider"] = providerMap

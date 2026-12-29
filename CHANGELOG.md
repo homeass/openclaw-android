@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [App v0.5.11] - 2026-12-29
+
+### Added
+
+- **Settings → Models: API key for the OpenCode Go provider (Debug report 5).** The Go provider plugins share the Zen key infrastructure (both read `OPENCODE_API_KEY`), so the screen now offers the key field for both providers: the key is saved to `openclaw.json` (`env.vars.OPENCODE_API_KEY`) and to the OpenCode TUI config under the chosen provider (`provider.<id>.options.apiKey`); an empty key removes the entries.
+
+### Fixed
+
+- **OpenCode plugin install on Android (Debug report 5).** Hard-link patch classes F7 (android host detection: node-on-Android reports `process.platform === "linux"`, so the F5 temp-workspace checks keyed on `"android"` never fired) and F8 (pin the catalog `clawhubSpec`s, which the install path resolves before the pinned `npmSpec`s), plus `umask 022` in the openclaw shim and post-setup (umask 0 made the plugin npm root world-writable and the manifest discovery blocked it).
+
 ## [App v0.5.10] - 2026-12-29
 
 ### Fixed

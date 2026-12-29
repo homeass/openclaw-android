@@ -71,17 +71,18 @@ export function SettingsModels() {
     setBusy(true)
     setNotice(null)
     const chosen = model === CUSTOM ? customModel.trim() : model
+    const key = apiKey.trim()
     const result = bridge.callJson<SaveResult>(
       'saveModelConfig',
-      JSON.stringify({ provider, apiKey: provider === ZEN ? apiKey.trim() : '', model: chosen }),
+      JSON.stringify({ provider, apiKey: key, model: chosen }),
     )
     setBusy(false)
     if (result?.ok) {
       setSaved({
         provider,
-        apiKey: provider === ZEN ? apiKey.trim() || null : null,
+        apiKey: key || null,
         model: chosen || null,
-        hasKey: provider === ZEN && !!apiKey.trim(),
+        hasKey: !!key,
       })
       setNotice({ ok: true, text: t('models_saved') })
     } else {
@@ -120,36 +121,32 @@ export function SettingsModels() {
         )}
       </div>
 
-      {/* API key (Zen only; the Go subscription signs in through opencode) */}
-      {provider === ZEN && (
-        <>
-          <div className="section-title">{t('models_api_key')}</div>
-          <div className="card">
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8, lineHeight: 1.5 }}>
-              {t('models_api_key_hint')}
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input
-                className="field-input"
-                style={{ flex: 1 }}
-                type={showKey ? 'text' : 'password'}
-                value={apiKey}
-                placeholder={t('models_api_key_placeholder')}
-                autoComplete="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                onChange={e => setApiKey(e.target.value)}
-              />
-              <button className="btn btn-small btn-secondary" onClick={() => setShowKey(v => !v)}>
-                {showKey ? t('models_hide') : t('models_show')}
-              </button>
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 8 }}>
-              {saved?.hasKey ? t('models_api_key_set') : t('models_api_key_unset')}
-            </div>
-          </div>
-        </>
-      )}
+      {/* API key (shared by Zen and Go: both plugins read OPENCODE_API_KEY) */}
+      <div className="section-title">{t('models_api_key')}</div>
+      <div className="card">
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginBottom: 8, lineHeight: 1.5 }}>
+          {provider === GO ? t('models_api_key_hint_go') : t('models_api_key_hint')}
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input
+            className="field-input"
+            style={{ flex: 1 }}
+            type={showKey ? 'text' : 'password'}
+            value={apiKey}
+            placeholder={t('models_api_key_placeholder')}
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            onChange={e => setApiKey(e.target.value)}
+          />
+          <button className="btn btn-small btn-secondary" onClick={() => setShowKey(v => !v)}>
+            {showKey ? t('models_hide') : t('models_show')}
+          </button>
+        </div>
+        <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 8 }}>
+          {saved?.hasKey ? t('models_api_key_set') : t('models_api_key_unset')}
+        </div>
+      </div>
 
       {/* Default model */}
       <div className="section-title">{t('models_model')}</div>

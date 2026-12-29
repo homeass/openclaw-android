@@ -221,7 +221,7 @@ const NATIVE_LIST_DEF = /function assertNativeCopyCompleted\w*\(/;
 // writable-mask computation of assertTrustedTempWorkspaceDirectory uses 0o002 for trusted ancestors. The same
 // code exists in fs-safe's dist (4-space, multi-line) and in the bundles that inline it (tabs, one-line); the
 // patterns below accept both, the inserted text is format-free.
-const F5_OWN_DONE = /process\.platform === "android" && \(stat\.uid === 1000 \|\| stat\.uid === 1000n\)/;
+const F5_OWN_DONE = /process\.platform === "android" && \(stat\.uid === 1000 \|\| stat\.uid === 1000n\)|process\.platform === "android" \|\| fs\.existsSync/;
 const F5_OWN_OLD = /if \(stat\.uid === 0 \|\| stat\.uid === 0n\)\s*return "root";(\s*if \(process\.platform !== "linux"\)\s*return "foreign";)/;
 const F5_HELPER_DONE = /hasTrustedAndroidTempAncestorGroup/;
 const F5_WARN_DEF = /((?:export )?function warnUnmappedTempWorkspaceAncestor\(\))/;
@@ -238,6 +238,22 @@ const F5_REPLAY_OLD = /TEMP_WORKSPACE_NUMERIC_IDENTITY_REPLAY = process\.platfor
 // runtime's own version. Idempotent: a spec that already carries a version or tag is left alone.
 const F6_SPEC_OLD = /("npmSpec":\s*"@openclaw\/[a-z0-9-]+)"/;
 const F6_SPEC_DONE = /("npmSpec":\s*"@openclaw\/[a-z0-9-]+)@/;
+// ---- F8: pin the catalog's clawhub specs too. The install path resolves a bare catalog entry
+// through clawhubSpec first (npm latest then fails the runtime check), so pinning only npmSpec
+// (F6) leaves `plugins install @openclaw/<id>` resolving the newest release.
+const F8_SPEC_OLD = /("clawhubSpec":\s*"clawhub:@openclaw\/[a-z0-9-]+)"/;
+const F8_SPEC_DONE = /("clawhubSpec":\s*"clawhub:@openclaw\/[a-z0-9-]+)@/;
+// ---- F7: android host detection for the F5 temp-workspace code. Node built for the glibc loader on
+// Android reports process.platform "linux", so the F5 checks keyed on "android" never fire there:
+// uid 1000 stays "foreign" (the /data ancestors of every app temp root) and the app's own
+// group-writable files/ ancestor is rejected ("temp workspace directory has an untrusted owner").
+// Detect the host by the Android runtime marker instead: platform "android" OR /system/bin/app_process64.
+// The default fs import exists in the fs-safe ownership module and in the bundles that inline it.
+const F7_DONE = /app_process64/;
+const F7_CLASSIFY_OLD = /process\.platform === "android" && \(stat\.uid === 1000 \|\| stat\.uid === 1000n\)/;
+const F7_CLASSIFY_NEW = '(process.platform === "android" || fs.existsSync("/system/bin/app_process64")) && (stat.uid === 1000 || stat.uid === 1000n)';
+const F7_HELPER_OLD = /if \(process\.platform !== "android"\) return false;/;
+const F7_HELPER_NEW = 'if (process.platform !== "android" && !fs.existsSync("/system/bin/app_process64")) return false;';
 const F5_HELPER_TEXT = `function hasTrustedAndroidTempAncestorGroup(stat, uid, ownership) {
 \tif (process.platform !== "android") return false;
 \tif (ownership === "user" && uid % 100000 >= 10000 && uid % 100000 <= 19999) {
@@ -471,6 +487,20 @@ for (const file of [...candidates].sort()) {
         already++;
       }
     }
+    // F7: android host detection (node-on-Android reports platform "linux"; see the constants)
+    if (/function classifyTempWorkspaceOwner\(/.test(s) || /function hasTrustedAndroidTempAncestorGroup\(/.test(s)) {
+      const f7Before = patched;
+      if (F7_CLASSIFY_OLD.test(s)) s = s.replace(F7_CLASSIFY_OLD, F7_CLASSIFY_NEW);
+      if (F7_HELPER_OLD.test(s)) s = s.replace(F7_HELPER_OLD, F7_HELPER_NEW);
+      if (patched > f7Before) {
+        patched++;
+        console.log((CHECK ? 'TODO ' : 'PATCHED ') + r + ' (temp workspace: android host detection)');
+      } else if (F7_DONE.test(s)) {
+        already++;
+      } else {
+        console.log('NOMATCH ' + r + ' (temp workspace: android host detection)'); problems++;
+      }
+    }
     // F6: pin the catalog's plugin npmSpecs to the runtime version (files with an @openclaw spec)
     if (s.includes('"npmSpec"') && s.includes('@openclaw/')) {
       found.catalog++;
@@ -482,6 +512,19 @@ for (const file of [...candidates].sort()) {
         already++;
       } else {
         console.log('NOMATCH ' + r + ' (catalog: npmSpec)'); problems++;
+      }
+    }
+    // F8: pin the catalog's clawhub specs to the runtime version (files with a clawhub spec)
+    if (s.includes('"clawhubSpec"') && s.includes('clawhub:@openclaw/')) {
+      found.catalog++;
+      if (F8_SPEC_OLD.test(s)) {
+        s = s.replace(new RegExp(F8_SPEC_OLD.source, 'g'), '$1@' + ocver + '"');
+        patched++;
+        console.log((CHECK ? 'TODO ' : 'PATCHED ') + r + ' (catalog: pin clawhub specs to ' + ocver + ')');
+      } else if (F8_SPEC_DONE.test(s)) {
+        already++;
+      } else {
+        console.log('NOMATCH ' + r + ' (catalog: clawhubSpec)'); problems++;
       }
     }
     // F1b
